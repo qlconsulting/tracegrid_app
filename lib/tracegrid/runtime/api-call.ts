@@ -4,19 +4,19 @@ import Anthropic from '@anthropic-ai/sdk';
 import { RuntimeFailure, type Connection, type DispatchContext, type ToolDefinition } from './contracts';
 import { configuredDispatchCoordinator, dispatchOutcome, type DispatchCoordinator } from './dispatch-coordination';
 
-export const API_CALL_NOT_RECORDED = 'NoCodeBackend did not record this API call, so nothing was sent.';
+export const API_CALL_NOT_RECORDED = 'This API call was not recorded, so nothing was sent.';
 
 export { latestOpenAiGpt } from './teable-model';
 
 /**
- * Records one outbound API call in NoCodeBackend before it is sent.
+ * Records one outbound API call in Trace Grid DB before it is sent.
  * Unit tests skip the live database unless they pass a coordinator.
  * A missing or unreachable database does not send the call.
  */
 export async function withApiCoordination<T>(providerId: string, operation: string, run: () => Promise<T>, options: { signal?: AbortSignal; coordinator?: DispatchCoordinator | null } = {}): Promise<T> {
   if (process.env.NODE_TEST_CONTEXT && options.coordinator === undefined) return run();
   const coordinator = options.coordinator === undefined ? configuredDispatchCoordinator() : options.coordinator;
-  if (!coordinator) throw new RuntimeFailure('unavailable', 'NoCodeBackend is not configured for API calls, so nothing was sent.', 503);
+  if (!coordinator) throw new RuntimeFailure('unavailable', 'The journal database is not configured for API calls, so nothing was sent.', 503);
   const signal = options.signal ?? AbortSignal.timeout(60_000);
   const connection = { id: providerId.slice(0, 128), providerId: providerId.slice(0, 64), kind: 'api', revision: 1 } as Connection;
   const tool = { schemaDigest: operation.slice(0, 128) } as ToolDefinition;

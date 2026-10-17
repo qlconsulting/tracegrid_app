@@ -2,12 +2,12 @@ import 'server-only';
 import { createHash, randomUUID } from 'node:crypto';
 import { TRACEGRID_APP_ID } from '@/lib/tracegrid/access-policy';
 import { RuntimeFailure } from '@/lib/tracegrid/runtime/contracts';
-import { createNocodebackendClient, nocodebackendConfiguration } from '@/lib/tracegrid/runtime/nocodebackend';
+import { journalClient } from '@/lib/tracegrid/runtime/journal-db';
 import { createStudioJournal, studioRecordOperation, StudioStorageConflict, type StudioEntry } from '@/lib/tracegrid/writing-studio/journal';
 import { TERMINAL, type DeliveryStatus, type DeliveryView, type EmailOutcome } from './contract';
 
 /*
- * The queue of reports TraceGrid runs on its servers and emails when complete, kept in the NoCodeBackend runtime journal
+ * The queue of reports TraceGrid runs on its servers and emails when complete, kept in the Trace Grid DB journal
  * with the owner-scoped records the Writing Studio uses. Every delivery is filed under one queue key, so the minute
  * scheduler can find them all; each names the account it belongs to, and only that account may read it.
  *
@@ -58,9 +58,9 @@ async function stored<T>(work: () => Promise<T>): Promise<T> {
   try { return await work(); } catch (error) { if (error instanceof StudioStorageConflict || error instanceof RuntimeFailure) throw error; unavailable(); }
 }
 function defaultJournal(): DeliveryJournal {
-  const config = nocodebackendConfiguration();
-  if (!config) unavailable();
-  return createStudioJournal(createNocodebackendClient(config), QUEUE);
+  const client = journalClient();
+  if (!client) unavailable();
+  return createStudioJournal(client, QUEUE);
 }
 /** The newest operations of a collection, page by page, up to PAGES pages. */
 async function newest(journal: DeliveryJournal, collection: string): Promise<string[]> {

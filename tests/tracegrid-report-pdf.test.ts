@@ -334,7 +334,7 @@ test('a document whose fingerprint cannot be recorded is not issued', async () =
   await assert.rejects(issueReportPdf(DOCUMENT, 'mission-report', { render, signer: async () => null, registry: fingerprintRegistry('rejected').client }), (error: unknown) => error instanceof RuntimeFailure && error.code === 'not_configured' && !error.unanswered && /report_fingerprints table has the columns fingerprint, document_id, surface, signed, byte_length, issued_at and issued_by/.test(error.message));
   // A refused credential is named as the setting to correct, not as an outage to wait out.
   for (const status of [401, 403] as const) {
-    await assert.rejects(issueReportPdf(DOCUMENT, 'mission-report', { render, signer: async () => null, registry: fingerprintRegistry(status).client }), (error: unknown) => error instanceof RuntimeFailure && error.code === 'not_configured' && error.status === 503 && !error.unanswered && error.message === `NoCodeBackend refused TraceGrid's credential (HTTP ${status}), so this document's fingerprint could not be recorded and it was not issued. Check the NoCodeBackend secret in the Worker.`);
+    await assert.rejects(issueReportPdf(DOCUMENT, 'mission-report', { render, signer: async () => null, registry: fingerprintRegistry(status).client }), (error: unknown) => error instanceof RuntimeFailure && error.status === 503 && error.unanswered === true && /was not issued\. Try again shortly\./.test(error.message));
   }
   const protectedPdf = await protectPdf(sample(), { info: { title: 'Issued' }, now: NOW });
   await assert.rejects(verifyReportPdf(protectedPdf, { registry: () => ({ create: async () => ({ ok: true as const }), rows: async () => null }) }), (error: unknown) => error instanceof RuntimeFailure && error.status === 503);
@@ -742,8 +742,16 @@ test('a long run checks before it starts that TraceGrid can issue its report, th
   const saved = Object.fromEntries(names.map(name => [name, process.env[name]]));
   try {
     for (const name of names) delete process.env[name];
-    assert.match(await reportIssuingProblem() ?? '', /NoCodeBackend is not configured/);
+    const { setJournalDatabaseForTests } = await import('../lib/tracegrid/runtime/journal-db');
+    const { openJournalSqlite } = await import('./journal-sqlite');
+    setJournalDatabaseForTests(null);
+    assert.match(await reportIssuingProblem() ?? '', /journal database is not configured/);
     process.env.NOCODEBACKEND_API_KEY = 'ncb-test-secret';
+    assert.match(await reportIssuingProblem() ?? '', /journal database is not configured/, 'a NoCodeBackend key does not configure the journal');
+    delete process.env.NOCODEBACKEND_API_KEY;
+    const opened = openJournalSqlite();
+    setJournalDatabaseForTests(opened.adapter);
+    try {
     assert.match(await reportIssuingProblem() ?? '', /Cloudflare Browser Run, which prints TraceGrid documents, is not configured/);
     process.env.CUSTOM_JS_API_KEY = 'customjs-test-key';
     assert.equal(await reportIssuingProblem(), null, 'CustomJS can print when Browser Run is not configured');
@@ -755,6 +763,7 @@ test('a long run checks before it starts that TraceGrid can issue its report, th
     assert.match(await reportIssuingProblem({ signer: async () => signer, now: new Date('2030-01-01T00:00:00Z') }) ?? '', /^The TraceGrid signing certificate is not valid on 2030-01-01 \(valid from 2026-10-01 to 2029-09-30\)\.$/);
     assert.equal(await reportIssuingProblem({ signer: async () => signer, now: new Date('2029-09-29T23:50:00Z'), until: new Date('2029-09-30T00:05:00Z') }), 'The TraceGrid signing certificate expires at 2029-09-30 00:00 UTC, before a run starting now would issue its report. Renew it first.', 'a run that would end after the certificate expires does not start');
     assert.match(await reportIssuingProblem({ signer: async () => { throw new RuntimeFailure('not_configured', 'The TraceGrid signing certificate is configured but could not be used. No document was issued.', 503); } }) ?? '', /^The TraceGrid signing certificate is configured but could not be used\.$/);
+    } finally { setJournalDatabaseForTests(undefined); opened.db.close(); }
   } finally { for (const name of names) if (saved[name] === undefined) delete process.env[name]; else process.env[name] = saved[name]; }
 });
 

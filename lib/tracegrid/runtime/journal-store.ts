@@ -5,19 +5,19 @@ import { bindTelemetryReplay, stageTelemetryDeadLetter } from '../intelligence/d
 import { TRACEGRID_TENANT_ID } from '../intelligence/tenant';
 import { RuntimeFailure } from './contracts';
 import { journalFields } from './journal-records';
-import type { NocodebackendClient, NocodebackendRow, NocodebackendWrite } from './nocodebackend';
+import { JOURNAL_UNAVAILABLE, type JournalClient, type JournalRow, type JournalWrite } from './journal-db';
 
-/** NoCodeBackend string columns are 255 characters. Pieces stay under that, including a multi-byte character. */
+/** Journal text cells stay within the D1 column bounds. Pieces stay under that, including a multi-byte character. */
 const PART_CHARS = 240;
 const JOURNAL_TABLE = 'runtime_journal';
-/** The Data API returns at most 500 rows, even when a larger limit is requested. */
+/** A page of journal pieces. Larger commits are read page by page. */
 const PAGE_SIZE = 500;
-/** The Data API slows past a handful of simultaneous calls, and a Cloudflare Worker keeps six connections open per request. Piece writes share this bound. */
+/** Piece reads and writes stay within a small bound so one request does not open unbounded queries. */
 const READS_AT_ONCE = 6;
-/** Pieces per bulk insert: a full snapshot is about 4,300 pieces, so one save stays far below Cloudflare's subrequest limit. */
+/** Pieces per insert batch. A full snapshot is about 4,300 pieces. */
 const INSERT_BATCH = 100;
 const STATE_CACHE_LIMIT = 64;
-export const NCB_JOURNAL_UNAVAILABLE = 'NoCodeBackend journal storage is not available. Previously saved data was not read or deleted.';
+export { JOURNAL_UNAVAILABLE };
 
 const table = `"${TRACEGRID_BASE_ID}"."tblxoLPeQMQt0CYUwoF"`;
 const quotedTable = table.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -33,8 +33,8 @@ const missingParts = () => new RuntimeFailure('storage_unavailable', 'A journal 
 
 /** `unanswered` marks a failure that was no answer rather than a refusal, so a caller may send the same commit again. */
 function fail(error: string, unanswered = false): never {
-  if (/doesn't exist/i.test(error)) throw new RuntimeFailure('storage_unavailable', NCB_JOURNAL_UNAVAILABLE, 503);
-  const failure = new RuntimeFailure('storage_unavailable', 'NoCodeBackend journal storage rejected the request.', 503);
+  if (/doesn't exist|no such table/i.test(error)) throw new RuntimeFailure('storage_unavailable', JOURNAL_UNAVAILABLE, 503);
+  const failure = new RuntimeFailure('storage_unavailable', 'Journal storage rejected the request.', 503);
   if (unanswered) failure.unanswered = true;
   throw failure;
 }
@@ -79,17 +79,17 @@ export const JOURNAL_RETRIES = 2;
 const JOURNAL_RETRY_PAUSE_MS = 400;
 const JOURNAL_RETRY_WINDOW_MS = 6000;
 /** A read worth asking again: nothing answered (0), rate limiting or a server error. A missing table is not passing. */
-const passingRead = (status: number, error: string) => (status === 0 || status === 429 || status >= 500) && !/doesn't exist/i.test(error);
+const passingRead = (status: number, error: string) => (status === 0 || status === 429 || status >= 500) && !/doesn't exist|no such table/i.test(error);
 /** A row write worth sending again: nothing answered, rate limiting or a gateway error. A conflict or a missing parent is an
  * answer, and a 500 is not sent again, since a refused row and a missing table answer with it too. */
-const passingWrite = (written: NocodebackendWrite) => !written.ok && written.reason !== 'conflict' && written.reason !== 'missing_parent'
+const passingWrite = (written: JournalWrite) => !written.ok && written.reason !== 'conflict' && written.reason !== 'missing_parent'
   && (written.status === undefined ? written.reason === 'unavailable' : written.status === 0 || written.status === 429 || written.status >= 502);
 
 /**
- * Translates the runtime journal's existing SQL into NoCodeBackend equality reads.
+ * Translates the runtime journal's existing SQL into Trace Grid DB reads.
  * The journal still sees one State cell; this adapter splits and reassembles it.
  */
-export function createNocodebackendJournal(client: NocodebackendClient, options: { retryPauseMs?: number; retryWindowMs?: number } = {}) {
+export function createRuntimeJournal(client: JournalClient, options: { retryPauseMs?: number; retryWindowMs?: number } = {}) {
   bindTelemetryReplay(async record => {
     const written = await client.insert(JOURNAL_TABLE, record);
     return written.ok || written.reason === 'conflict';
@@ -106,7 +106,7 @@ export function createNocodebackendJournal(client: NocodebackendClient, options:
       await pause(attempt);
     }
   }
-  async function insert(record: Record<string, unknown>): Promise<NocodebackendWrite> {
+  async function insert(record: Record<string, unknown>): Promise<JournalWrite> {
     const started = Date.now();
     for (let attempt = 0; ; attempt++) {
       const written = await client.insert(JOURNAL_TABLE, record);
@@ -124,7 +124,7 @@ export function createNocodebackendJournal(client: NocodebackendClient, options:
   // in-flight reads are shared within one query, never across requests.
   const states = new Map<string, string>();
 
-  async function assembled(row: NocodebackendRow, loading = new Map<string, Promise<string>>()): Promise<Opened> {
+  async function assembled(row: JournalRow, loading = new Map<string, Promise<string>>()): Promise<Opened> {
     const key = String(row.record_key ?? '');
     const revision = Number(row.revision);
     const partCount = Number(row.part_count);
@@ -176,7 +176,7 @@ export function createNocodebackendJournal(client: NocodebackendClient, options:
     return rows[0];
   }
 
-  function runtimeRows(rows: NocodebackendRow[], revision: { op: '>=' | '<'; value: number } | undefined, limit: number) {
+  function runtimeRows(rows: JournalRow[], revision: { op: '>=' | '<'; value: number } | undefined, limit: number) {
     return rows.filter(row => {
       if (row.record_kind !== 'runtime' || !String(row.record_key ?? '').startsWith('runtime:')) return false;
       const current = Number(row.revision);
@@ -234,7 +234,7 @@ export function createNocodebackendJournal(client: NocodebackendClient, options:
         const after = completions[2] === undefined ? undefined : Number(completions[2]);
         const before = completions[3] === undefined ? undefined : Number(completions[3]);
         const limit = Number(completions[4]);
-        const collected: NocodebackendRow[] = [];
+        const collected: JournalRow[] = [];
         for (const operation of ['finish-invocation', 'rejected-attempt']) {
           const filters: Record<string, string> = { record_kind: 'runtime', operation };
           if (entity) filters.entity_key = entity;
@@ -284,7 +284,7 @@ export function createNocodebackendJournal(client: NocodebackendClient, options:
         state_part: piece,
         record_kind: index === 0 ? visible : 'part',
       }));
-      const refused = async (record: (typeof records)[number], written: NocodebackendWrite): Promise<never> => {
+      const refused = async (record: (typeof records)[number], written: JournalWrite): Promise<never> => {
         if (written.reason === 'unavailable') stageTelemetryDeadLetter({ recordKey: record.record_key, tenantId: TRACEGRID_TENANT_ID, operation, record });
         const probe = await readRows({ record_key: record.record_key }, { limit: 1 });
         // Only the write's own failure says whether storage answered it.
@@ -292,7 +292,7 @@ export function createNocodebackendJournal(client: NocodebackendClient, options:
         fail('', passingWrite(written));
       };
       // Pieces belong only to this attempt's group, so they can land in any order. The head row goes last; it alone makes the commit visible.
-      let refusal: { record: (typeof records)[number]; written: NocodebackendWrite } | undefined;
+      let refusal: { record: (typeof records)[number]; written: JournalWrite } | undefined;
       // Batches go first; a batch that is not confirmed in full is sent again row by row, where a row that already landed reads as a conflict.
       let unsent = records.slice(1);
       if (client.insertMany && unsent.length > 1) {

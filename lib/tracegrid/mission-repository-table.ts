@@ -4,7 +4,7 @@ import { type MissionRepositoryRecord } from './mission-repository';
 
 export const MISSION_REPOSITORY_TABLE = 'tblGypZCq1UmEppkb7m';
 
-/** Mission outcomes stay in the NoCodeBackend journal. A finished run does not write the Teable mission repository. */
+/** Mission outcomes stay in Trace Grid DB. A finished run does not write the Teable mission repository. */
 export async function publishMissionRepository(_row: MissionRepositoryRecord) {
   return;
 }

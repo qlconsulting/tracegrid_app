@@ -28,9 +28,8 @@ const SETTINGS = {
 async function runTemplate() {
   if (!SETTINGS.enabled) return { status: 'setup-required', mode: SETTINGS.mode, requestedMonitors: SETTINGS.requestedMonitors, externalCalls: 0, message: 'Template disabled. Configure the account and grant its credentials before enabling validation.' };
   const rivalKey = process.env.RIVAL_ADDS_API_KEY;
-  const auditKey = process.env.NOCODEBACKEND_API_KEY;
   const platformKey = process.env.AUTOMATION_TOKEN;
-  if (![rivalKey, auditKey, platformKey].every(value => typeof value === 'string' && value.trim() && !/[\r\n]/.test(value))) throw new Error('Required credential grant is missing. Nothing was dispatched.');
+  if (![rivalKey, platformKey].every(value => typeof value === 'string' && value.trim() && !/[\r\n]/.test(value))) throw new Error('Required credential grant is missing. Nothing was dispatched.');
   if (!globalThis.crypto?.randomUUID) throw new Error('A UUID-capable runtime is required. Nothing was dispatched.');
   const uuid = () => globalThis.crypto.randomUUID();
   const origin = new URL(process.env.PUBLIC_ORIGIN);
@@ -46,7 +45,7 @@ async function runTemplate() {
     if (!Number.isInteger(SETTINGS.verifiedMonitorCapacity) || SETTINGS.verifiedMonitorCapacity < SETTINGS.requestedMonitors || !Number.isFinite(Date.parse(SETTINGS.capacityConfirmedAt)) || Date.parse(SETTINGS.capacityConfirmedAt) > Date.now()) throw new Error('Confirm this account supports 150 monitors before allocation. No upgrade is performed by this template.');
     if (!Number.isFinite(expires) || expires <= Date.now() || expires > Date.now() + 3600000) throw new Error('Set a current allocation authorization window of at most one hour. Keep allocation manual.');
   }
-  const secrets = [rivalKey, auditKey, platformKey];
+  const secrets = [rivalKey, platformKey];
   const sqlTime = value => new Date(value).toISOString().slice(0, 19).replace('T', ' ');
   const f = SETTINGS.fields;
   const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -66,18 +65,12 @@ async function runTemplate() {
     try { return JSON.parse(new TextDecoder().decode(bytes)); } catch { throw new Error('Response was not valid JSON.'); }
   }
   // Audit-store bookkeeping does not recursively audit itself. No write is retried.
-  async function audit(method, path, body, expectedStatus = 200, query = {}) {
-    const url = new URL(`https://data.tracegrid.ai/${path}`); url.searchParams.set('Instance', '777726_tracegrid_1');
-    for (const [key, value] of Object.entries(query)) url.searchParams.set(key, String(value));
-    try {
-      const response = await fetch(url.href, { method, redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(15000), headers: { Authorization: `Bearer ${auditKey}`, Accept: 'application/json', 'Content-Type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
-      if (response.status !== expectedStatus) { await response.body?.cancel(); throw new Error('Audit acknowledgement missing.'); }
-      return await bodyJson(response);
-    } catch { throw new Error('NoCodeBackend could not confirm audit storage. No further provider or table request is permitted. Inspect the recorded job before continuing.'); }
+  async function audit() {
+    throw new Error('Audit records are stored in Trace Grid DB. This template cannot record them, so nothing was dispatched.');
   }
   async function createAudit(table, value) {
     const result = await audit('POST', `create/${table}`, value, 201);
-    if (!Number.isInteger(result?.id) || result.id <= 0) throw new Error('NoCodeBackend did not confirm a numeric receipt ID. Nothing further may be dispatched.');
+    if (!Number.isInteger(result?.id) || result.id <= 0) throw new Error('Trace Grid DB did not confirm a numeric receipt ID. Nothing further may be dispatched.');
     return result.id;
   }
   async function newJob(provider, operation, state = 'dispatched') {

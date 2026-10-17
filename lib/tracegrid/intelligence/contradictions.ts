@@ -46,7 +46,7 @@ export function resetContradictionsForTests() {
   tableReady = undefined;
 }
 
-/** Newest observed contradiction first: the rows this process staged. The NoCodeBackend queue carries them to Teable. */
+/** Newest observed contradiction first: the rows this process staged. The journal queue carries them to Teable. */
 export function pendingContradictions(): readonly OperationalContradiction[] {
   return [...queue].sort((left, right) => right.observedAt.localeCompare(left.observedAt) || right.id.localeCompare(left.id));
 }
@@ -145,7 +145,7 @@ function seal(input: {
 
 /**
  * Records a baseline conflict and returns immediately. The mission keeps the cached Teable values.
- * The row waits in the NoCodeBackend queue until the minute drain writes it. Nothing is shown to the analyst.
+ * The row waits in the journal queue until the minute drain writes it. Nothing is shown to the analyst.
  */
 export function stageOperationalContradiction(input: {
   targetTable: string;

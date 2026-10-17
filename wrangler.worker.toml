@@ -1,6 +1,6 @@
 # Used by scripts/publish-cloudflare-pages.mjs to bundle the OpenNext worker.
 # Pages reads wrangler.toml instead. This file stays a Workers bundle config.
-# NoCodeBackend keys and Teable API tokens belong in the Cloudflare dashboard, not in this file.
+# Teable API tokens belong in the Cloudflare dashboard, not in this file. The journal is the D1 binding JOURNAL.
 name = "tracegrid"
 account_id = "c7db2d5973bc1d91a709efef461c862b"
 main = "workers/cloudflare-worker.ts"
@@ -27,6 +27,14 @@ service = "tracegrid"
 # certifies and fingerprints it before it leaves. quickAction() needs a compatibility date of 2026-03-24 or later.
 [browser]
 binding = "BROWSER"
+
+# Trace Grid DB. Cloudflare rejected a rename of this database (HTTP 400, error 7400), so its stored name remains "test".
+# database_id is the database Quintin named for the journal. Do not set preview_database_id.
+[[d1_databases]]
+binding = "JOURNAL"
+database_name = "test"
+database_id = "ac60bb3a-535a-41d6-8466-dbb8c2c2e55a"
+migrations_dir = "migrations"
 
 # The mission sweep and the Teable budget drain run each minute from workers/cloudflare-worker.ts.
 [triggers]

@@ -2,19 +2,17 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { TRACEGRID_BASE_ID } from '../lib/tracegrid/access-policy';
 import { journalFields } from '../lib/tracegrid/runtime/journal-records';
-import { createNocodebackendClient } from '../lib/tracegrid/runtime/nocodebackend';
-import { createNocodebackendJournal, NCB_JOURNAL_UNAVAILABLE, splitJournalCell } from '../lib/tracegrid/runtime/nocodebackend-journal';
+import { JOURNAL_UNAVAILABLE, setJournalDatabaseForTests, type JournalClient } from '../lib/tracegrid/runtime/journal-db';
+import { createRuntimeJournal, splitJournalCell } from '../lib/tracegrid/runtime/journal-store';
 import { resetNativeStorageForTests } from '../lib/tracegrid/runtime/native-data';
 import { seedCommit } from './storage-fixtures';
-import { journalDatabase, NCB_TEST_SECRET, ncbTestConfig, openedJournal, seedJournal } from './nocodebackend-fixtures';
+import { journalDatabase, openedJournal, seedJournal } from './nocodebackend-fixtures';
 import { administrator } from './runtime-fixtures';
 
-const SECRET = NCB_TEST_SECRET;
-const config = ncbTestConfig;
 const tableSql = `"${TRACEGRID_BASE_ID}"."tblxoLPeQMQt0CYUwoF"`;
 const opened = openedJournal;
 
-test('a journal commit round-trips through NoCodeBackend in pieces and never calls Teable', async () => {
+test('a journal commit round-trips through Trace Grid DB in pieces and never calls Teable', async () => {
   const database = journalDatabase();
   const { journal, records } = opened(database);
   const commit = seedCommit();
@@ -33,7 +31,7 @@ test('a journal commit round-trips through NoCodeBackend in pieces and never cal
     assert.equal(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(piece), false);
   }
   assert.equal(database.requests.some(request => request.includes('sql-query')), false);
-  assert.equal(database.requests.some(request => request.includes('/bulk/create/runtime_journal')), true);
+  assert.equal(database.requests.some(request => request.includes('INSERT INTO runtime_journal')), true);
   const again = await journal.create({ [journalFields.key]: 'runtime:1', [journalFields.revision]: 1, [journalFields.operation]: 'initialize', [journalFields.state]: database.rows.find(row => row.record_key === 'runtime:1') ? String((await journal.query(`SELECT "State", "Revision" FROM ${tableSql} WHERE "Commit_Key" LIKE 'runtime:%' ORDER BY "Revision" DESC LIMIT 25`)).rows[0].State) : '', [journalFields.entity]: commit.commitId });
   assert.equal((again as { records: { fields: Record<string, unknown> }[] }).records[0].fields[journalFields.state], (await journal.query(`SELECT "State", "Revision" FROM ${tableSql} WHERE "Commit_Key" LIKE 'runtime:%' ORDER BY "Revision" DESC LIMIT 25`)).rows[0].State);
 });
@@ -58,8 +56,8 @@ test('a missing journal table fails closed and a different stored cell is not tr
   const database = journalDatabase();
   const { journal } = opened(database);
   database.setMissing(true);
-  await assert.rejects(journal.query(`SELECT "State", "Revision" FROM ${tableSql} WHERE "Commit_Key" LIKE 'runtime:%' ORDER BY "Revision" DESC LIMIT 25`), { message: NCB_JOURNAL_UNAVAILABLE });
-  await assert.rejects(journal.create({ [journalFields.key]: 'runtime:1', [journalFields.revision]: 1, [journalFields.operation]: 'initialize', [journalFields.state]: 'saved', [journalFields.entity]: 'runtime:1' }), { message: NCB_JOURNAL_UNAVAILABLE });
+  await assert.rejects(journal.query(`SELECT "State", "Revision" FROM ${tableSql} WHERE "Commit_Key" LIKE 'runtime:%' ORDER BY "Revision" DESC LIMIT 25`), { message: JOURNAL_UNAVAILABLE });
+  await assert.rejects(journal.create({ [journalFields.key]: 'runtime:1', [journalFields.revision]: 1, [journalFields.operation]: 'initialize', [journalFields.state]: 'saved', [journalFields.entity]: 'runtime:1' }), { message: JOURNAL_UNAVAILABLE });
   assert.equal(database.requests.some(request => request.includes('sql-query')), false);
   database.setMissing(false);
   await journal.create({ [journalFields.key]: 'runtime:4', [journalFields.revision]: 4, [journalFields.operation]: 'initialize', [journalFields.state]: 'aa', [journalFields.entity]: 'runtime:4' });
@@ -80,14 +78,12 @@ test('an ignored page does not invent a complete journal cell', async () => {
   assert.equal(splitJournalCell('a'.repeat(239) + '🙂' + 'b'.repeat(10)).some(piece => /[\uD800-\uDBFF]$/.test(piece)), false);
 });
 
-test('the workspace journal uses NoCodeBackend and copies an empty head from Teable once', async () => {
+test('the workspace journal uses Trace Grid DB and copies an empty head from Teable once', async () => {
   resetNativeStorageForTests();
-  const database = journalDatabase();
-  const previous = { TEABLE_API_URL: process.env.TEABLE_API_URL, TEABLE_APP_TOKEN: process.env.TEABLE_APP_TOKEN, TRACEGRID_JOURNAL_STORE: process.env.TRACEGRID_JOURNAL_STORE, NOCODEBACKEND_API_KEY: process.env.NOCODEBACKEND_API_KEY, NCB_SECRET_KEY: process.env.NCB_SECRET_KEY };
+  const database = journalDatabase({ bind: false });
+  const previous = { TEABLE_API_URL: process.env.TEABLE_API_URL, TEABLE_APP_TOKEN: process.env.TEABLE_APP_TOKEN, TRACEGRID_JOURNAL_STORE: process.env.TRACEGRID_JOURNAL_STORE };
   process.env.TEABLE_API_URL = 'https://teable.example.test';
   process.env.TEABLE_APP_TOKEN = 'controlled-test-token';
-  process.env.NOCODEBACKEND_API_KEY = SECRET;
-  // The retired setting must never restore Teable journal traffic.
   process.env.TRACEGRID_JOURNAL_STORE = 'teable';
   const original = globalThis.fetch;
   let teableHits = 0;
@@ -95,15 +91,16 @@ test('the workspace journal uses NoCodeBackend and copies an empty head from Tea
   const intact = seedCommit();
   intact.version = 4;
   intact.state.workspace.draft.name = 'Intact workspace';
-  globalThis.fetch = async (input, init) => {
+  globalThis.fetch = async (input) => {
     const url = new URL(String(input));
+    if (url.hostname === 'data.tracegrid.ai') throw new Error('NoCodeBackend must not be called');
     if (url.hostname === 'teable.example.test') {
       teableHits += 1;
       assert.equal(url.pathname.includes('sql-query'), true);
       if (teableStatus !== 200) return new Response('unavailable', { status: teableStatus });
       return Response.json({ rows: [{ State: null, Revision: 5 }, { State: JSON.stringify(intact), Revision: 4 }] });
     }
-    return database.fetch(input, init);
+    throw new Error(`Unexpected request to ${url.hostname}`);
   };
   try {
     const { readHeadRow, appendCommitRow } = await import('../lib/tracegrid/runtime/teable-io');
@@ -111,15 +108,14 @@ test('the workspace journal uses NoCodeBackend and copies an empty head from Tea
     const { withConductorScope } = await import('../lib/tracegrid/conductor/scope');
     const { traceGridCaller } = await import('../lib/tracegrid/conductor/auth');
     const caller = traceGridCaller(administrator);
-    delete process.env.NOCODEBACKEND_API_KEY;
-    delete process.env.NCB_SECRET_KEY;
-    await assert.rejects(withConductorScope(caller, () => readHeadRow()), { message: NCB_JOURNAL_UNAVAILABLE });
-    await assert.rejects(withConductorScope(caller, () => appendCommitRow(1, 'initialize', JSON.stringify(intact), 'runtime:1')), { message: NCB_JOURNAL_UNAVAILABLE });
+    setJournalDatabaseForTests(null);
+    await assert.rejects(withConductorScope(caller, () => readHeadRow()), { message: JOURNAL_UNAVAILABLE });
+    await assert.rejects(withConductorScope(caller, () => appendCommitRow(1, 'initialize', JSON.stringify(intact), 'runtime:1')), { message: JOURNAL_UNAVAILABLE });
     assert.equal(teableHits, 0);
     assert.equal(database.requests.length, 0);
-    process.env.NOCODEBACKEND_API_KEY = SECRET;
+    setJournalDatabaseForTests(database.adapter);
     database.setMissing(true);
-    await assert.rejects(withConductorScope(caller, () => readHeadRow()), { message: NCB_JOURNAL_UNAVAILABLE });
+    await assert.rejects(withConductorScope(caller, () => readHeadRow()), { message: JOURNAL_UNAVAILABLE });
     assert.equal(teableHits, 0);
     database.setMissing(false);
     await assert.rejects(withConductorScope(caller, () => readHeadRow()), /Teable storage rejected the request \(HTTP 500\)/);
@@ -128,13 +124,14 @@ test('the workspace journal uses NoCodeBackend and copies an empty head from Tea
     const commit = parseCommit(await withConductorScope(caller, () => readHeadRow()));
     assert.equal(commit.state.workspace.draft.name, 'Intact workspace');
     assert.equal(commit.version, 4);
-    const restarted = createNocodebackendJournal(createNocodebackendClient(config, { fetch: database.fetch }));
+    const restarted = createRuntimeJournal(database.client);
     const marker = await restarted.query(`SELECT "State" FROM ${tableSql} WHERE "Commit_Key" = 'journal-format:ncb-copy-complete' LIMIT 2`);
     assert.deepEqual(marker.rows, [{ State: 'legacy-journal-copy-v1' }], 'the copy receipt survives a new journal client');
     const afterCopy = teableHits;
     await withConductorScope(caller, () => readHeadRow());
     assert.equal(teableHits, afterCopy);
   } finally {
+    setJournalDatabaseForTests(undefined);
     globalThis.fetch = original;
     for (const [key, value] of Object.entries(previous)) {
       if (value === undefined) delete process.env[key];
@@ -144,17 +141,39 @@ test('the workspace journal uses NoCodeBackend and copies an empty head from Tea
 });
 
 /** The fixture's table behind a gate that decides each request's fate: answered, a status instead, or applied with its answer lost. */
-function gated(database: ReturnType<typeof journalDatabase>, fate: (request: { method: string; path: string; records: Record<string, unknown>[] }) => 'answer' | 'lose' | number) {
-  const fetch: typeof globalThis.fetch = async (input, init) => {
-    const url = new URL(String(input));
-    const records = init?.body ? (JSON.parse(String(init.body)).records ?? []) as Record<string, unknown>[] : [];
-    const decided = fate({ method: init?.method ?? 'GET', path: url.pathname, records });
-    if (typeof decided === 'number') return Response.json({ error: 'Storage is not available right now.' }, { status: decided });
-    const response = await database.fetch(input, init);
+function gated(database: ReturnType<typeof journalDatabase>, fate: (request: { method: string; records: Record<string, unknown>[] }) => 'answer' | 'lose' | number) {
+  const base = database.client;
+  const decide = async (method: 'read' | 'write', records: Record<string, unknown>[]) => {
+    const decided = fate({ method, records });
     if (decided === 'lose') throw new TypeError('The connection closed before the answer arrived.');
-    return response;
+    return decided;
   };
-  return createNocodebackendJournal(createNocodebackendClient(config, { fetch }), { retryPauseMs: 1 });
+  const lost = async <T>(method: 'read' | 'write', records: Record<string, unknown>[], run: () => Promise<T>, empty: T): Promise<T> => {
+    try { return await run(); } catch (error) { if (error instanceof TypeError) return empty; throw error; }
+  };
+  const client: JournalClient = {
+    ...base,
+    async readRows(table, filters, read) {
+      return lost('read', [], async () => {
+        const decided = await decide('read', []);
+        if (typeof decided === 'number') return { ok: false, status: decided, error: '' };
+        return base.readRows(table, filters, read);
+      }, { ok: false, status: 0, error: '' });
+    },
+    async insert(table, record) {
+      return lost('write', [record], async () => {
+        const decided = await decide('write', [record]);
+        if (typeof decided === 'number') return { ok: false, reason: 'unavailable', status: decided };
+        return base.insert(table, record);
+      }, { ok: false, reason: 'unavailable', status: 0 });
+    },
+    async insertMany(table, records) {
+      const decided = await decide('write', [...records]);
+      if (typeof decided === 'number') return false;
+      return base.insertMany(table, records);
+    },
+  };
+  return createRuntimeJournal(client, { retryPauseMs: 1 });
 }
 const headSql = `SELECT "State", "Revision" FROM ${tableSql} WHERE "Commit_Key" LIKE 'runtime:%' ORDER BY "Revision" DESC LIMIT 25`;
 const headRow = (request: { records: Record<string, unknown>[] }) => request.records.length === 1 && request.records[0].part_index === 0;
@@ -164,18 +183,18 @@ test('a journal read that storage did not answer is asked again, twice at most',
   const database = journalDatabase();
   await opened(database).journal.create(saving('saved'));
   let reads = 0;
-  const flaky = gated(database, request => request.method === 'GET' && ++reads <= 2 ? (reads === 1 ? 503 : 'lose') : 'answer');
+  const flaky = gated(database, request => request.method === 'read' && ++reads <= 2 ? (reads === 1 ? 503 : 'lose') : 'answer');
   assert.equal((await flaky.query(headSql)).rows[0]?.State, 'saved');
   assert.equal(reads, 3);
   let silent = 0;
-  await assert.rejects(gated(database, request => request.method === 'GET' && ++silent ? 502 : 'answer').query(headSql), (error: { message: string; unanswered?: boolean }) => /rejected the request/.test(error.message) && error.unanswered === true);
+  await assert.rejects(gated(database, request => request.method === 'read' && ++silent ? 502 : 'answer').query(headSql), (error: { message: string; unanswered?: boolean }) => /rejected the request/.test(error.message) && error.unanswered === true);
   assert.equal(silent, 3);
 });
 
 test('a missing table and a refused read are not asked again', async () => {
   const database = journalDatabase();
   database.setMissing(true);
-  await assert.rejects(gated(database, () => 'answer').query(headSql), { message: NCB_JOURNAL_UNAVAILABLE });
+  await assert.rejects(gated(database, () => 'answer').query(headSql), { message: JOURNAL_UNAVAILABLE });
   assert.equal(database.requests.length, 1);
   database.setMissing(false);
   let reads = 0;
@@ -186,7 +205,7 @@ test('a missing table and a refused read are not asked again', async () => {
 test('a refused row stays a refusal when the read that follows it gets no answer', async () => {
   const database = journalDatabase();
   let heads = 0;
-  const journal = gated(database, request => headRow(request) ? (heads++, 400) : request.method === 'GET' ? 502 : 'answer');
+  const journal = gated(database, request => headRow(request) ? (heads++, 400) : request.method === 'read' ? 502 : 'answer');
   await assert.rejects(journal.create(saving('kept')), (error: { message: string; unanswered?: boolean }) => /rejected the request/.test(error.message) && error.unanswered === undefined);
   assert.equal(heads, 1);
 });
@@ -194,8 +213,8 @@ test('a refused row stays a refusal when the read that follows it gets no answer
 test('a request is sent again only within its retry window, so a timed-out request is not sent a third time', async () => {
   const database = journalDatabase();
   let reads = 0;
-  const slow: typeof globalThis.fetch = async () => { reads++; await new Promise(resolve => setTimeout(resolve, 40)); return Response.json({ error: 'Gateway timeout' }, { status: 504 }); };
-  const journal = createNocodebackendJournal(createNocodebackendClient(config, { fetch: slow }), { retryPauseMs: 1, retryWindowMs: 60 });
+  const slow: JournalClient = { ...database.client, async readRows() { reads++; await new Promise(resolve => setTimeout(resolve, 40)); return { ok: false, status: 504, error: '' }; } };
+  const journal = createRuntimeJournal(slow, { retryPauseMs: 1, retryWindowMs: 60 });
   await assert.rejects(journal.query(headSql), /rejected the request/);
   assert.equal(reads, 2);
   assert.equal(database.requests.length, 0);

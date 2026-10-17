@@ -1,10 +1,10 @@
 import 'server-only';
 import { createHash, randomUUID } from 'node:crypto';
 import { RuntimeFailure, type Connection, type DispatchContext, type ToolAdapter, type ToolDefinition } from './contracts';
-import { createNocodebackendClient, nocodebackendConfiguration, type NocodebackendClient } from './nocodebackend';
+import { journalClient, onJournalDatabaseChange, type JournalClient } from './journal-db';
 
 /**
- * Provider dispatch coordination on the TraceGrid NoCodeBackend database (docs/architecture/nocodebackend-api-coordination.md).
+ * Provider dispatch coordination on Trace Grid DB.
  *
  * TraceGrid's durable store stays authoritative for task reservation, approval and results. This layer records each
  * dispatch and, for a connection whose `provider_limits` row is enabled, holds one of its `max_in_flight` slots for the
@@ -29,7 +29,7 @@ const JOB_STATE: Record<DispatchOutcome, string> = { succeeded: 'succeeded', fai
 
 export type DispatchCoordinator = ReturnType<typeof createDispatchCoordinator>;
 
-export function createDispatchCoordinator(client: NocodebackendClient, options: {
+export function createDispatchCoordinator(client: JournalClient, options: {
   now?: () => number; sleep?: (ms: number, signal: AbortSignal) => Promise<void>; workerId?: string;
   leaseSeconds?: number; maxWaitMs?: number; limitTtlMs?: number; outageMs?: number;
 } = {}) {
@@ -90,7 +90,12 @@ export function createDispatchCoordinator(client: NocodebackendClient, options: 
       approval_ref: input.dispatch.approvalRef?.slice(0, 128) ?? null, state: limit ? 'queued' : 'dispatched', priority: 0,
       enqueued_at: sqlTime(started), changed_at: sqlTime(started),
     });
-    if (!job.ok || !job.id) return offline();
+    if (!job.ok) {
+      if (job.reason === 'conflict') throw new RuntimeFailure('task_busy', 'This invocation was already recorded. No duplicate request was sent.', 409);
+      if (job.reason === 'rejected') throw new RuntimeFailure('invalid_arguments', 'This API call was not recorded, so nothing was sent.', 400);
+      return offline();
+    }
+    if (!job.id) return offline();
     const lease: DispatchLease = { job: job.id, connectionId, startedAt: sqlTime(started) };
     if (!limit) return lease;
     const waitUntil = Math.min(started + maxWaitMs, input.dispatch.deadlineAt - CALL_RESERVE_MS);
@@ -155,18 +160,23 @@ export function dispatchOutcome(error: unknown): { outcome: DispatchOutcome; fai
 }
 
 /** Wraps every adapter so a provider call is coordinated at the moment it dispatches, after all existing checks pass. */
-export function coordinateAdapters<T extends Record<string, ToolAdapter>>(adapters: T, coordinator: DispatchCoordinator | null): T {
-  const unavailable = () => { throw new RuntimeFailure('unavailable', 'NoCodeBackend is not configured for API calls, so nothing was sent.', 503); };
+export function coordinateAdapters<T extends Record<string, ToolAdapter>>(adapters: T, source: DispatchCoordinator | null | (() => DispatchCoordinator | null)): T {
+  const current = () => typeof source === 'function' ? source() : source;
+  const unavailable = () => { throw new RuntimeFailure('unavailable', 'The journal database is not configured for API calls, so nothing was sent.', 503); };
   return Object.fromEntries(Object.entries(adapters).map(([kind, adapter]) => [kind, {
-    check: coordinator ? adapter.check : async () => unavailable(),
+    async check(connection, tools) {
+      if (!current()) return unavailable();
+      return adapter.check(connection, tools);
+    },
     async execute(connection, tool, args, permit) {
+      const coordinator = current();
       const dispatch = permit.dispatch ?? { invocationId: randomUUID(), missionId: 'direct-call', taskId: 'direct-call', agentId: 'direct-call', ownerId: 'direct-call', deadlineAt: Date.now() + 60_000 };
       let lease = null as DispatchLease | null;
       const beforeDispatch = async () => {
         await permit.beforeDispatch();
         if (!coordinator) return unavailable();
         lease = await coordinator.acquire({ connection, tool, dispatch, signal: permit.signal });
-        if (!lease) throw new RuntimeFailure('unavailable', 'NoCodeBackend did not record this API call, so nothing was sent.', 503);
+        if (!lease) throw new RuntimeFailure('unavailable', 'This API call was not recorded, so nothing was sent.', 503);
       };
       try {
         const output = await adapter.execute(connection, tool, args, { ...permit, beforeDispatch });
@@ -180,25 +190,30 @@ export function coordinateAdapters<T extends Record<string, ToolAdapter>>(adapte
   } satisfies ToolAdapter])) as T;
 }
 
-export function configuredDispatchCoordinator(env: Record<string, string | undefined> = process.env): DispatchCoordinator | null {
-  const configuration = nocodebackendConfiguration(env);
-  return configuration ? createDispatchCoordinator(createNocodebackendClient(configuration, { timeoutMs: 3000 })) : null;
+let cachedCoordinator: DispatchCoordinator | null | undefined;
+onJournalDatabaseChange(() => { cachedCoordinator = undefined; });
+
+/** A missing binding is not cached, so a later request can see the Worker binding. A live client is cached so its outage pause stays. */
+export function configuredDispatchCoordinator(): DispatchCoordinator | null {
+  if (cachedCoordinator) return cachedCoordinator;
+  const client = journalClient();
+  if (!client) return null;
+  return cachedCoordinator = createDispatchCoordinator(client);
 }
 
-export function dispatchCoordinationStatus(env: Record<string, string | undefined> = process.env) {
-  const configuration = nocodebackendConfiguration(env);
-  return configuration
-    ? { store: 'NoCodeBackend', configured: true, instance: configuration.instance, host: new URL(configuration.dataUrl).hostname }
-    : { store: 'NoCodeBackend', configured: false };
+export function dispatchCoordinationStatus() {
+  return journalClient()
+    ? { store: 'Trace Grid DB', configured: true }
+    : { store: 'Trace Grid DB', configured: false };
 }
 
-/** One live read for the administrator readiness view: proves the granted key is the database key. */
-export async function dispatchCoordinationHealth(env: Record<string, string | undefined> = process.env, send?: typeof fetch) {
-  const status = dispatchCoordinationStatus(env);
-  const configuration = nocodebackendConfiguration(env);
-  if (!configuration) return status;
-  const limits = await createNocodebackendClient(configuration, { timeoutMs: 3000, fetch: send }).rows('provider_limits', {}, { fresh: true, limit: 100 });
+/** One live read for the administrator readiness view. A missing binding fails closed. */
+export async function dispatchCoordinationHealth() {
+  const status = dispatchCoordinationStatus();
+  const client = journalClient();
+  if (!client) return status;
+  const limits = await client.rows('provider_limits', {}, { fresh: true, limit: 100 });
   return limits === null
-    ? { ...status, reachable: false, message: 'The coordination database refused the key or could not be reached. Provider calls are not sent until NoCodeBackend records them.' }
+    ? { ...status, reachable: false, message: 'The journal database could not be read. Provider calls are not sent until the call is recorded.' }
     : { ...status, reachable: true, enabledLimits: limits.filter(row => Number(row.enabled) === 1).length };
 }

@@ -1,7 +1,7 @@
 import 'server-only';
 import { withApiCoordination } from './runtime/api-call';
 import { RuntimeFailure } from './runtime/contracts';
-import { createNocodebackendClient, nocodebackendConfiguration, type NocodebackendClient, type NocodebackendWrite } from './runtime/nocodebackend';
+import { journalClient, type JournalClient, type JournalWrite } from './runtime/journal-db';
 import { loadReportSigner, PdfProtectionError, protectPdf, sha256Hex, signerFromChain, timestampQuery, type ReportSigner, type Timestamp } from './pdf-protection';
 
 /*
@@ -23,7 +23,7 @@ export const SURFACE_LABELS: Record<ReportSurface, string> = {
   'intelligence-information-report': 'Intelligence Information Report', 'grid-media-review': 'Grid media review', 'writing-studio': 'Writing Studio document',
 };
 /**
- * NoCodeBackend table of issued documents: fingerprint, document_id, surface, signed, byte_length, issued_at and
+ * Trace Grid DB table of issued documents: fingerprint, document_id, surface, signed, byte_length, issued_at and
  * issued_by (a SHA-256 digest of the issuing account, never the account itself); never content.
  */
 export const FINGERPRINT_TABLE = 'report_fingerprints';
@@ -52,7 +52,7 @@ export type ReportPdfOptions = {
   signer?: () => Promise<ReportSigner | null>;
   /** The time-stamping authority; TRACEGRID_REPORT_TIMESTAMP_URL when left out, none when null. */
   timestamp?: Timestamp | null;
-  registry?: () => Pick<NocodebackendClient, 'create' | 'rows'> | null;
+  registry?: () => Pick<JournalClient, 'create' | 'rows'> | null;
   now?: () => Date;
 };
 
@@ -513,8 +513,7 @@ async function requestTimestamp(address: string, signature: Bytes, signal?: Abor
 }
 
 function defaultRegistry() {
-  const config = nocodebackendConfiguration();
-  return config ? createNocodebackendClient(config, { timeoutMs: 8_000 }) : null;
+  return journalClient();
 }
 const sqlTime = (date: Date) => date.toISOString().slice(0, 19).replace('T', ' ');
 const day = (date: Date) => date.toISOString().slice(0, 10);
@@ -528,7 +527,7 @@ const outsideValidity = (signer: ReportSigner, at: Date) => at < signer.notBefor
  * before it starts, with `until` set to when it must end.
  */
 export async function reportIssuingProblem(options: { now?: Date; until?: Date; signer?: () => Promise<ReportSigner | null> } = {}): Promise<string | null> {
-  if (!nocodebackendConfiguration()) return 'NoCodeBackend is not configured, so document fingerprints cannot be recorded.';
+  if (!journalClient()) return 'The journal database is not configured, so document fingerprints cannot be recorded.';
   if (!restCredentials() && !(await browserBinding()) && !customJsKey()) return 'Cloudflare Browser Run, which prints TraceGrid documents, is not configured here.';
   let signer: ReportSigner | null;
   try { signer = await (options.signer ?? configuredReportSigner)(); } catch (error) { return error instanceof RuntimeFailure ? error.message.replace(/ No document was issued\.$/, '') : 'The TraceGrid signing certificate could not be loaded.'; }
@@ -547,7 +546,7 @@ export async function reportIssuingProblem(options: { now?: Date; until?: Date; 
  */
 export async function issueReportPdf(input: ReportDocumentInput, surface: ReportSurface, options: ReportPdfOptions = {}): Promise<IssuedReport> {
   const registry = (options.registry ?? defaultRegistry)();
-  if (!registry) throw new RuntimeFailure('unavailable', 'NoCodeBackend is not configured, so the document fingerprint cannot be recorded. No document was issued.', 503);
+  if (!registry) throw new RuntimeFailure('unavailable', 'The journal database is not configured, so the document fingerprint cannot be recorded. No document was issued.', 503);
   const now = (options.now ?? (() => new Date()))();
   const signer = options.signer ? await options.signer() : await configuredReportSigner(process.env, withTimeout(options.signal, 30_000));
   const invalid = signer && outsideValidity(signer, now);
@@ -572,12 +571,10 @@ export async function issueReportPdf(input: ReportDocumentInput, surface: Report
 }
 
 /** Why a fingerprint was not recorded, as the failure that stops its document from being issued. */
-function unrecorded(recorded: NocodebackendWrite): RuntimeFailure {
-  // A refused credential is a setting to correct, not an outage: it is named, and a run does not try again.
-  if (recorded.status === 401 || recorded.status === 403) return new RuntimeFailure('not_configured', `NoCodeBackend refused TraceGrid's credential (HTTP ${recorded.status}), so this document's fingerprint could not be recorded and it was not issued. Check the NoCodeBackend secret in the Worker.`, 503);
+function unrecorded(recorded: JournalWrite): RuntimeFailure {
   return recorded.reason === 'unavailable'
     ? passing(new RuntimeFailure('unavailable', 'TraceGrid could not record this document\'s fingerprint, so it was not issued. Try again shortly.', 503))
-    : new RuntimeFailure('not_configured', `NoCodeBackend refused this document's fingerprint record; check that the ${FINGERPRINT_TABLE} table has the columns fingerprint, document_id, surface, signed, byte_length, issued_at and issued_by. The document was not issued.`, 503);
+    : new RuntimeFailure('not_configured', `Trace Grid DB refused this document's fingerprint record; check that the ${FINGERPRINT_TABLE} table has the columns fingerprint, document_id, surface, signed, byte_length, issued_at and issued_by. The document was not issued.`, 503);
 }
 
 export type Verification = { genuine: true; fingerprint: string; documentId: string; surface: string; issuedAt: string; signed: boolean; userWritten: boolean } | { genuine: false; fingerprint: string };

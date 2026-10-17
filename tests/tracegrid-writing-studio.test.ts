@@ -8,8 +8,7 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { resolve } from 'node:path';
 import { createStudioJournal, studioOwnerKey, StudioStorageConflict } from '@/lib/tracegrid/writing-studio/journal';
-import { NCB_JOURNAL_UNAVAILABLE } from '@/lib/tracegrid/runtime/nocodebackend-journal';
-import type { NocodebackendClient, NocodebackendRow } from '@/lib/tracegrid/runtime/nocodebackend';
+import { JOURNAL_UNAVAILABLE, type JournalClient, type JournalRow } from '@/lib/tracegrid/runtime/journal-db';
 import { documentExportHtml } from '@/vendor/writing-studio/lib/document-export';
 import { documentAppearance } from '@/vendor/writing-studio/lib/document-appearance';
 import { documentConversationReference, parseDocumentDraftResponse, storedEditableDocument } from '@/vendor/writing-studio/lib/assistant-document-draft';
@@ -25,7 +24,7 @@ after(() => rmSync(reference, { recursive: true, force: true }));
 const paths = new Set(['components','lib'].flatMap(dir => readdirSync(resolve(reference,dir)).map(name => `${dir}/${name}`)));
 const source = (path: string) => readFileSync(resolve(reference,path),'utf8');
 function store() {
-  const data: NocodebackendRow[] = [], writes: Record<string,unknown>[] = [], reads: Record<string,string>[] = [];
+  const data: JournalRow[] = [], writes: Record<string,unknown>[] = [], reads: Record<string,string>[] = [];
   let missing = false, failIndex: number | undefined, loseResponse = false, wrongOwner = false;
   const client = {
     instance: '777726_tracegrid_1',
@@ -46,7 +45,7 @@ function store() {
       data.push({...row,id:data.length+1});
       return loseResponse ? {ok:false,reason:'unavailable'} : {ok:true};
     },
-  } as unknown as NocodebackendClient;
+  } as unknown as JournalClient;
   return { client, data, writes, reads, missing:()=>{missing=true;}, fail:(index:number)=>{failIndex=index;}, lost:()=>{loseResponse=true;}, wrong:()=>{wrongOwner=true;} };
 }
 
@@ -80,7 +79,7 @@ test('report journal writes chunks before a verified visible head and keeps each
 test('an interrupted journal write never publishes a head or retries a rejected part', async () => {
   const db=store();db.fail(1);
   const journal=createStudioJournal(db.client,studioOwnerKey('one'));
-  await assert.rejects(journal.write('assets','file',{bytes:randomBytes(5000).toString('base64')},0),new RegExp(NCB_JOURNAL_UNAVAILABLE.replace(/[.]/g,'\\.')));
+  await assert.rejects(journal.write('assets','file',{bytes:randomBytes(5000).toString('base64')},0),new RegExp(JOURNAL_UNAVAILABLE.replace(/[.]/g,'\\.')));
   assert.equal(db.writes.filter(row=>row.part_index===1).length,1);
   assert(!db.data.some(row=>row.part_index===0));
   assert.equal(await journal.read('assets','file'),null);
@@ -116,8 +115,8 @@ test('large multipart snapshots read every page and reject missing or duplicate 
 test('missing journal fails closed with the required no-data-loss message', async () => {
   const db=store();db.missing();
   const journal=createStudioJournal(db.client,studioOwnerKey('one'));
-  await assert.rejects(journal.list('reports'),{message:NCB_JOURNAL_UNAVAILABLE});
-  await assert.rejects(journal.write('reports','key',{body:'safe'},0),{message:NCB_JOURNAL_UNAVAILABLE});
+  await assert.rejects(journal.list('reports'),{message:JOURNAL_UNAVAILABLE});
+  await assert.rejects(journal.write('reports','key',{body:'safe'},0),{message:JOURNAL_UNAVAILABLE});
   assert.equal(db.writes.length,0);
 });
 

@@ -5,24 +5,25 @@ import { RuntimeFailure } from './contracts';
 import { assembleJournalCommit, journalManifest, journalPartKey } from './journal-chunks';
 import { createJournalRecords, journalFields } from './journal-records';
 import { queryRuntimeRows } from './native-data';
-import { createNocodebackendClient, nocodebackendConfiguration } from './nocodebackend';
-import { createNocodebackendJournal, NCB_JOURNAL_UNAVAILABLE } from './nocodebackend-journal';
+import { JOURNAL_UNAVAILABLE, journalClient, onJournalDatabaseChange } from './journal-db';
+import { createRuntimeJournal } from './journal-store';
 
 const runtimeTable = `"${TRACEGRID_BASE_ID}"."tblxoLPeQMQt0CYUwoF"`;
-let journalStore: ReturnType<typeof createNocodebackendJournal> | undefined;
+let journalStore: ReturnType<typeof createRuntimeJournal> | undefined;
 let journalCopied = false;
 let copying: Promise<void> | undefined;
 const copyStartedKey = 'journal-format:ncb-copy-started';
 const copyCompleteKey = 'journal-format:ncb-copy-complete';
 const copyState = 'legacy-journal-copy-v1';
 
-function ncbJournal() {
-  const config = nocodebackendConfiguration();
-  if (!config) throw new RuntimeFailure('storage_unavailable', NCB_JOURNAL_UNAVAILABLE, 503);
-  return journalStore ??= createNocodebackendJournal(createNocodebackendClient(config));
+function runtimeJournal() {
+  const client = journalClient();
+  if (!client) throw new RuntimeFailure('storage_unavailable', JOURNAL_UNAVAILABLE, 503);
+  return journalStore ??= createRuntimeJournal(client);
 }
+onJournalDatabaseChange(() => { journalStore = undefined; journalCopied = false; });
 
-async function copyManifestParts(journal: NonNullable<ReturnType<typeof ncbJournal>>, state: string, revision: number) {
+async function copyManifestParts(journal: NonNullable<ReturnType<typeof runtimeJournal>>, state: string, revision: number) {
   const manifest = journalManifest(state);
   if (!manifest) return;
   const keys = manifest.parts.map((_, index) => journalPartKey(manifest.commitId, manifest.revision, index));
@@ -40,7 +41,7 @@ async function copyManifestParts(journal: NonNullable<ReturnType<typeof ncbJourn
   }
 }
 
-async function copyLegacyJournal(journal: ReturnType<typeof ncbJournal>, hasRows: boolean) {
+async function copyLegacyJournal(journal: ReturnType<typeof runtimeJournal>, hasRows: boolean) {
   const marker = async (key: string) => (await journal.query(`SELECT "State" FROM ${runtimeTable} WHERE "Commit_Key" = '${key}' LIMIT 2`)).rows.some(row => row.State === copyState);
   const mark = (key: string) => journal.create({
     [journalFields.key]: key, [journalFields.revision]: 0, [journalFields.operation]: 'journal-copy',
@@ -65,7 +66,7 @@ async function copyLegacyJournal(journal: ReturnType<typeof ncbJournal>, hasRows
 
 const records = createJournalRecords({
   async query(sql) {
-    const journal = ncbJournal();
+    const journal = runtimeJournal();
     const result = await journal.query(sql);
     if (journalCopied || !journal.isColdHead(sql)) return result;
     copying ??= copyLegacyJournal(journal, result.rows.length > 0).finally(() => { copying = undefined; });
@@ -73,7 +74,7 @@ const records = createJournalRecords({
     return journal.query(sql);
   },
   create(fields) {
-    return ncbJournal().create(fields);
+    return runtimeJournal().create(fields);
   },
 });
 async function authorize(){if(machineCaller())return;const {verifiedIdentity}=await import('./identity');if(!await verifiedIdentity())throw new RuntimeFailure('authentication_required','Sign in with the authorized administrator account.',401);}

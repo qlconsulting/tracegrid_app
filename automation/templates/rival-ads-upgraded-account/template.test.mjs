@@ -77,11 +77,11 @@ test('missing credentials and the follower table are rejected before dispatch', 
   const h = harness(); await assert.rejects(h.execute({}, {}), /credential grant is missing/); assert.equal(h.calls.length, 0);
   await assert.rejects(h.execute({ tableId: 'tblcrgK1sk5tjJEqxLN' }), /follower catalogue/); assert.equal(h.calls.length, 0);
 });
-test('receipt failure stops before the Rival Ads request', async () => {
-  const h = harness({ failReceipt: true }); await assert.rejects(h.execute(), /NoCodeBackend/); assert(h.calls.every(call => call.host === 'data.tracegrid.ai'));
+test('an enabled template records nothing and sends nothing, because audit storage is Trace Grid DB', async () => {
+  const h = harness({ failReceipt: true }); await assert.rejects(h.execute(), /Trace Grid DB/); assert.equal(h.calls.length, 0);
 });
-test('outcome storage failure prevents all subsequent external requests', async () => {
-  const h = harness({ failOutcome: true }); await assert.rejects(h.execute(), /NoCodeBackend/); assert.equal(h.calls.filter(call => call.host !== 'data.tracegrid.ai').length, 1);
+test('outcome storage cannot fall back to a network audit store', async () => {
+  const h = harness({ failOutcome: true }); await assert.rejects(h.execute(), /Trace Grid DB/); assert.equal(h.calls.length, 0);
 });
 test('validation paginates 150 rows and monitors without modifying either', async () => {
   const h = harness({ rows: Array.from({ length: 150 }, (_, i) => row(i)), monitors: Array.from({ length: 150 }, (_, i) => monitor(i)) });

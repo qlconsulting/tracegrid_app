@@ -1,4 +1,4 @@
-import { platformIdentity, durableStore } from '@/lib/tracegrid/runtime/bootstrap';
+import { platformIdentity, durableStore, journalCompletions } from '@/lib/tracegrid/runtime/bootstrap';
 import { teableJournal } from '@/lib/tracegrid/runtime/teable-journal';
 import { withIdentityScope } from '@/lib/tracegrid/runtime/identity-scope';
 import { traceGridCaller } from '@/lib/tracegrid/conductor/auth';
@@ -9,6 +9,6 @@ export const maxDuration=60;
 export const GET=withIdentityScope(createDashboardHandler({
  authenticate:request=>platformIdentity.authenticate(request),
  snapshot:actor=>durableStore.conductorSnapshot(traceGridCaller(actor)),
- completions:()=>teableJournal.completions(),
+ completions:()=>journalCompletions(),
  revision:async()=>(await teableJournal.head()).version,
 }));

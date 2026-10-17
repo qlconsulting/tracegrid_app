@@ -1,5 +1,5 @@
-import { splitJournalCell } from '../runtime/nocodebackend-journal';
-import { createNocodebackendClient, nocodebackendConfiguration } from '../runtime/nocodebackend';
+import { journalClient } from '../runtime/journal-db';
+import { splitJournalCell } from '../runtime/journal-store';
 import { TRACEGRID_TENANT_ID } from './tenant';
 
 /**
@@ -60,7 +60,7 @@ export async function drainDeferredTeable() {
       for (const job of await loadDeferred()) {
         if (!jobs.some(item => item.id === job.id) && jobs.length < DRAIN_LIMIT) jobs.push(job);
       }
-    } catch { /* NCB will be read again next minute. */ }
+    } catch { /* The journal will be read again next minute. */ }
   }
   for (const job of jobs) {
     try {
@@ -112,15 +112,13 @@ function groupKey(job: DeferredJob) {
   return `deferred:${job.tenantId}:${job.kind}:${job.id}`.slice(0, 200);
 }
 
-async function client() {
-  const config = nocodebackendConfiguration();
-  if (!config) return null;
-  return createNocodebackendClient(config);
+function client() {
+  return journalClient();
 }
 
 async function persistDeferred(job: DeferredJob) {
-  const api = await client();
-  if (!api) return;
+  const api = client();
+  if (!api) throw new Error('deferred enqueue was not stored');
   const pieces = splitJournalCell(JSON.stringify(job));
   const group = groupKey(job);
   for (let index = 0; index < pieces.length; index += 1) {
