@@ -289,6 +289,8 @@ The account MCP servers are not committed on `b617748`. A local Cursor can regis
 
 The docs server is public. The other four need an OAuth approval on first use. Skills from `cloudflare/skills` install under the user agent-skills directory, not in this repo. The optional `cf` CLI is not required. Wrangler 4.125.0 from devDependencies is the deploy tool.
 
+NoCodeBackend’s Cursor MCP is the HTTP/SSE server at `https://app.nocodebackend.com/api/mcp/sse`, registered in `.cursor/mcp.json` as `nocodebackend`. Its bearer token is the environment variable `NOCODEBACKEND_MCP_TOKEN` (the API token named Cursor TraceGrid). Do not commit the token. That variable is for the Cursor MCP client. The app’s journal still reads `NOCODEBACKEND_API_KEY`, then `NCB_SECRET_KEY`.
+
 New Cloudflare apps in those skills often recommend Vinext. This repository stays on OpenNext. Do not migrate the framework as a side effect of a hosting fix.
 
 ## Open items a later task can pick up

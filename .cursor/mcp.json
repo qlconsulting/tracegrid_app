@@ -14,6 +14,12 @@
     },
     "cloudflare-observability": {
       "url": "https://observability.mcp.cloudflare.com/mcp"
+    },
+    "nocodebackend": {
+      "url": "https://app.nocodebackend.com/api/mcp/sse",
+      "headers": {
+        "Authorization": "Bearer ${env:NOCODEBACKEND_MCP_TOKEN}"
+      }
     }
   }
 }
