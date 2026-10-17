@@ -62,7 +62,7 @@ const liveGroups: SourceId[][] = [
   ['academic', 'web'],
   ['us-local'],
   [],
-  ['whatsapp', 'signal', 'telegram'],
+  ['telegram'],
   [],
   ['web'],
 ];

@@ -21,7 +21,7 @@ const missions: { name: string; bounds: MissionBounds }[] = [
   { name: 'journal extraction', bounds: { sources: ['academic', 'web'], focus: ['Documents', 'Images', 'Academic'], features: ['evidence', 'visual', 'temporal'], confidence: null, deliverable: 'Extracted Record' } },
   { name: 'local football report', bounds: { sources: ['us-local'], focus: ['News'], features: ['evidence'], confidence: 50, deliverable: null } },
   { name: 'validation only', bounds: { sources: [], focus: [], features: ['validation', 'reliability'], confidence: 95, deliverable: 'QA Record' } },
-  { name: 'private channels requested', bounds: { sources: ['whatsapp', 'signal', 'telegram'], focus: ['Social Media'], features: ['signals'], confidence: 80, deliverable: 'Alert' } },
+  { name: 'private channels requested', bounds: { sources: ['telegram'], focus: ['Social Media'], features: ['signals'], confidence: 80, deliverable: 'Alert' } },
   { name: 'open commercial scope', bounds: { sources: [], focus: ['Corporate'], features: [], confidence: null, deliverable: 'Market Note' } },
   { name: 'images and maps', bounds: { sources: ['web'], focus: ['Images'], features: ['visual', 'map', 'temporal'], confidence: 70, deliverable: 'Image Log' } },
 ];
@@ -95,7 +95,7 @@ const liveGroups: SourceId[][] = [
   ['academic', 'web'],
   ['us-local'],
   [],
-  ['whatsapp', 'signal', 'telegram'],
+  ['telegram'],
   [],
   ['web'],
 ];

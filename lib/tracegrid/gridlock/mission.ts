@@ -7,7 +7,7 @@ const SOURCE_FOCUS: Partial<Record<SourceId, string>> = {
   'us-media': 'News', 'foreign-media': 'News', 'us-local': 'News', 'foreign-local': 'News', 'media-journals': 'News',
   'think-tanks': 'Academic', academic: 'Academic', 'us-government': 'Government', 'foreign-government': 'Government',
 };
-const SOCIAL: readonly SourceId[] = ['facebook', 'instagram', 'x', 'threads', 'bluesky', 'tiktok', 'youtube', 'linkedin', 'reddit', 'snapchat', 'pinterest', 'discord', 'telegram', 'whatsapp', 'signal', 'twitch', 'mastodon', 'wechat', 'weibo', 'vk', 'line'];
+const SOCIAL: readonly SourceId[] = ['facebook', 'instagram', 'x', 'threads', 'bluesky', 'tiktok', 'youtube', 'linkedin', 'reddit', 'snapchat', 'pinterest', 'telegram', 'twitch'];
 
 /** GRIDLOCK's intake for a mission: its wording, the analytical features switched on and its collection focus. */
 export function missionIntake(record: Pick<StoredRun, 'input' | 'mission'>): IntakeState {
