@@ -57,7 +57,7 @@ export function createIntakeHandler({authenticate,store,service,retrieval,dispat
     const visibleRecovery=administrativeView(actor)?recovery:publicSourceRecovery(recovery);
     if(recovery.status!=='retrieved'||!recovery.source)return reply({error:`Source retrieval is ${recovery.status}.`,recovery:visibleRecovery},422);
     const direct=recovery.direct?.status==='retrieved';
-    return reply({source:sourceSchema.parse({...recovery.source,kind:'url',extractionMethod:recovery.native?.status==='ready'?'native-scraper':direct?(recovery.source.pageType==='document'?'document-text':'public-page'):'tracegrid-browser',inputPurpose:'source-material',...(!direct?{browserRetrieval:administrativeView(actor)?{requestId:recovery.requestId,attempts:recovery.attempts}:publicBrowserProvenance(recovery)}:{})}),recovery:visibleRecovery});
+    return reply({source:sourceSchema.parse({...recovery.source,kind:'url',extractionMethod:recovery.native?.status==='ready'?(recovery.native.reader==='tubeon'?'tubeon-summary':'native-scraper'):direct?(recovery.source.pageType==='document'?'document-text':'public-page'):'tracegrid-browser',inputPurpose:'source-material',...(!direct?{browserRetrieval:administrativeView(actor)?{requestId:recovery.requestId,attempts:recovery.attempts}:publicBrowserProvenance(recovery)}:{})}),recovery:visibleRecovery});
    });
   }catch(error){const failure=error instanceof z.ZodError?{message:error.issues[0]?.message??'Check the intake fields.'}:safeFailure(error);return rawReply({error:failure.message},error instanceof RuntimeFailure?error.status:error instanceof z.ZodError||error instanceof SyntaxError?400:503);}
  };
