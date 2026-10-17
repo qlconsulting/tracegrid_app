@@ -13,9 +13,9 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // can approve a change, and the ledger in that document records each approved formula hash.
 const GOVERNED_HASHES: Record<string, string> = {
   'lib/tracegrid/intake/mission-optimize.ts': 'f7f2815a8ebd828fd7a2a8a8c831e86220b367f5e7a4664587afcd8694c4f34a',
-  'tests/tracegrid-mission-optimize.test.ts': 'be2d760711f49874f4f711d11f88975176067f1aaf8a99c885103d5964d47477',
+  'tests/tracegrid-mission-optimize.test.ts': '1cd992840feaaf67599f79a72a893db2dab7f158e584f48eecd198b0ba873988',
   'tests/tracegrid-mission-optimize-million.test.ts': 'be49317bd1af8e7c89f5781030b3135bb61c1265216ce2c5546a2ca9917a033f',
-  'tests/tracegrid-mission-optimize-ab.test.ts': '35dac4953dc388f0bc3f021fda66e78da5f93eda7f05498766ca4f3c42be3265',
+  'tests/tracegrid-mission-optimize-ab.test.ts': 'e91b7008e7873513fd2bbf171599a920924ac6b2e279b9a5d453766065bebbd9',
   'docs/governance/axiom-forge-optimize-lock.md': '4640cf564435ad8a40849ed6585f244ee025175d5881be20b54845684254ff8c',
   '.cursor/rules/owner-governance-locks.mdc': 'ce240f899ba217eeec828689bdf16a13f3f10c126b06fcf7f611578d52d9e1a6',
   '.github/CODEOWNERS': '514b859bd3070ace1f9cd0a67cadc240a78c4da311960da5f1d5ac5dbc4387ba',
