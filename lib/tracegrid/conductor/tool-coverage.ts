@@ -1,6 +1,7 @@
 import { agentContract, agentContracts } from '../agent-contracts';
 import { missionToolContainmentViolation, type ContainedTool } from '../governance/mission-tool-containment';
-import { AGENT_RUN_TOOL_LIMIT, SPLIT_OPS_NAME } from '../governance/split-ops';
+import { AGENT_TOOL_CEILING, baselineProviderIds } from '../agents/governance';
+import { AGENT_RUN_TOOL_LIMIT } from '../governance/split-ops';
 import { housekeeping } from '../gridlock/binding';
 import type { GridlockRouting } from '../gridlock/planner';
 import { collectionRank, SOURCE_LABELS, VAGUE_SOURCES, type SourceReach } from '../gridlock/source-scope';
@@ -11,14 +12,13 @@ import { applyExternalSearchDirective, EXTERNAL_SEARCH_DIRECTIVE, isExternalColl
 import { readerRank } from './wide-net';
 
 export const TOOL_COVERAGE_NAME = 'GRIDLOCK tool coverage';
-export const TOOL_COVERAGE_RULE = `${TOOL_COVERAGE_NAME}: after you propose, TraceGrid adds one task for each other relevant MCP server GRIDLOCK routed to each proposed agent, then that agent's next most necessary routed tools until it holds ${AGENT_RUN_TOOL_LIMIT}. When an agent needs more than ${AGENT_RUN_TOOL_LIMIT} required servers, it enters ${SPLIT_OPS_NAME}. A tool GRIDLOCK routed runs without a separate approval, whatever its effect, unless mission tool containment refuses it. A tool GRIDLOCK did not route runs only when you propose it, and if it is not read-only it also needs the owner's exact-task approval.`;
+export const TOOL_COVERAGE_RULE = `${TOOL_COVERAGE_NAME}: after you propose, TraceGrid adds one task for each other relevant MCP server GRIDLOCK routed to each proposed agent, then that agent's next most necessary routed tools until it holds ${AGENT_TOOL_CEILING}, including its two baseline slots. A tool GRIDLOCK routed runs without a separate approval, whatever its effect, unless mission tool containment refuses it. A tool GRIDLOCK did not route runs only when you propose it, and if it is not read-only it also needs the owner's exact-task approval.`;
 
 export const SOURCE_COVERAGE_NAME = 'GRIDLOCK source coverage';
 export const SOURCE_SCOPE_RULE = `Source Scope: each tool lists the intake inputs it collects (sources) and its reach. A direct tool is built for that platform or source class. A broad tool is a general web collector, such as rtrvr, Notte, CustomJS or Search1API. Assign each selected input to a tool that lists it for an agent whose contract searches it, direct tools first. Vague inputs (Intelligence reports, Think tanks, Web, US and foreign government releases, Media & industry journals) also use a broad web collector. ${SOURCE_COVERAGE_NAME}: after you propose, TraceGrid adds a task for any selected input that no task's tool collects.`;
 
 /** A server is required for mission success when GRIDLOCK bound it in one of these categories. Candidate categories are relevant only. */
 const REQUIRED_PRIORITIES = new Set(['primary', 'secondary', 'coverage']);
-const SPLIT_OPS_CAPACITY = 2 * AGENT_RUN_TOOL_LIMIT;
 const COVERAGE_LINE = `${TOOL_COVERAGE_NAME} · `;
 const SOURCE_LINE = `${SOURCE_COVERAGE_NAME} · `;
 
@@ -206,10 +206,13 @@ export function enforceToolCoverage<P extends CoveragePlan>(plan: P, catalog: Co
     const requiredLeads = [...leads.values()].filter(lead => lead.required);
     const optionalLeads = [...leads.values()].filter(lead => !lead.required);
     const required = plannedIds.length + requiredLeads.length;
-    const split = required > AGENT_RUN_TOOL_LIMIT;
-    const chosen = split
-      ? requiredLeads.slice(0, Math.max(0, SPLIT_OPS_CAPACITY - plannedIds.length))
-      : [...requiredLeads, ...optionalLeads, ...candidates.filter(candidate => leads.get(candidate.server) !== candidate)].slice(0, Math.max(0, AGENT_RUN_TOOL_LIMIT - plannedIds.length));
+    const carryLimit = Math.min(AGENT_RUN_TOOL_LIMIT, AGENT_TOOL_CEILING);
+    const baseline = baselineProviderIds(agentId).flatMap(providerId => {
+      const match = candidates.find(candidate => !plannedIds.includes(candidate.tool.id) && (candidate.tool.id === providerId || candidate.tool.providerId === providerId));
+      return match ? [match] : [];
+    });
+    const rest = [...requiredLeads, ...optionalLeads, ...candidates.filter(candidate => leads.get(candidate.server) !== candidate)].filter(candidate => !baseline.includes(candidate));
+    const chosen = [...baseline, ...rest].slice(0, Math.max(0, carryLimit - plannedIds.length));
     const chosenIds = new Set(chosen.map(candidate => candidate.tool.id));
     const unassigned = requiredLeads.filter(lead => !chosenIds.has(lead.tool.id)).map(lead => lead.tool);
     const deferred = optionalLeads.filter(lead => !chosenIds.has(lead.tool.id)).map(lead => lead.tool);
@@ -231,9 +234,8 @@ export function enforceToolCoverage<P extends CoveragePlan>(plan: P, catalog: Co
     coverage.push({ agentId, relevantTools: candidates.length + plannedIds.length, relevantServers, required, toolIds, exercisedServers, splitOps: toolIds.length > AGENT_RUN_TOOL_LIMIT, unassigned: unassigned.map(tool => tool.id), deferred: deferred.map(tool => tool.id), approval: approval.map(tool => tool.id), refused: refused.map(tool => tool.id), unrouted: unrouted.map(tool => tool.id) });
     const name = agentName(agentId);
     const clauses = [`${name} runs ${toolIds.length} tool${toolIds.length === 1 ? '' : 's'} on ${exercisedServers} of ${relevantServers} relevant server${relevantServers === 1 ? '' : 's'}.`];
-    if (split) clauses.push(`${required} are required, more than ${AGENT_RUN_TOOL_LIMIT}, so it runs in ${SPLIT_OPS_NAME}: ${AGENT_RUN_TOOL_LIMIT} tools on replicas 1 to 16 and ${toolIds.length - AGENT_RUN_TOOL_LIMIT} on replicas 17 to 32.`);
-    if (unassigned.length) clauses.push(`Required but beyond the ${SPLIT_OPS_CAPACITY} tools ${SPLIT_OPS_NAME} holds: ${named(unassigned)}.`);
-    if (deferred.length) clauses.push(`Not run because ${name} already holds ${AGENT_RUN_TOOL_LIMIT} tools: ${named(deferred)}.`);
+    if (unassigned.length) clauses.push(`Required but beyond the ${carryLimit} tools this agent carries: ${named(unassigned)}.`);
+    if (deferred.length) clauses.push(`Not run because ${name} already holds ${carryLimit} tools: ${named(deferred)}.`);
     if (approval.length) clauses.push(`Not routed by GRIDLOCK and not read-only, so ${approval.length === 1 ? 'it runs' : 'they run'} only if you ask for ${approval.length === 1 ? 'it' : 'them'} and approve each task: ${named(approval)}.`);
     if (unrouted.length) clauses.push(`Not routed by GRIDLOCK for this run, so not added: ${named(unrouted)}.`);
     if (refused.length) clauses.push(`Refused by TraceGrid mission tool containment: ${named(refused)}.`);

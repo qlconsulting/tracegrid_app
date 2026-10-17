@@ -7,6 +7,7 @@ import { gridLibrary } from '../lib/tracegrid/grid/library';
 import { gridCommands, gridMediaKind, gridUrl, GRID_COMMANDS } from '../lib/tracegrid/grid/contracts';
 import { parseGridFeed } from '../lib/tracegrid/grid/news';
 import { gridAnalysisInput } from '../lib/tracegrid/grid/analysis-contract';
+import { analyzeGridMedia } from '../lib/tracegrid/grid/analysis';
 
 function fixture() {
   const state = seedCommit().state;
@@ -65,4 +66,43 @@ test('analysis requires actual supported media or a transcript and bounds the pa
   assert(!gridAnalysisInput.safeParse({ ...base, transcript: 'x'.repeat(50001) }).success);
   assert(!gridAnalysisInput.safeParse({ ...base, kind: 'image', frames: [{ data: '<svg>malicious</svg>', at: null }] }).success);
   assert(!gridAnalysisInput.safeParse({ ...base, kind: 'image', frames: Array(7).fill({ data: '/9j/AAAA', at: null }) }).success);
+});
+test('Grid media analysis uses Gemini and keeps the key out of the request', async () => {
+  const previous = process.env.GEMINI_API_KEY;
+  const key = 'controlled-gemini-key';
+  process.env.GEMINI_API_KEY = key;
+  const original = globalThis.fetch;
+  const calls: { url: string; headers: Headers; body: string }[] = [];
+  globalThis.fetch = async (input, init) => {
+    calls.push({ url: String(input), headers: new Headers(init?.headers), body: String(init?.body) });
+    return Response.json({ candidates: [{ content: { parts: [{ text: 'Summary\nObserved frame.' }] }, finishReason: 'STOP' }] });
+  };
+  try {
+    const result = await analyzeGridMedia({ requestId: '123e4567-e89b-12d3-a456-426614174000', kind: 'image', title: 'Frame', question: 'What is visible?', transcript: '', frames: [{ data: '/9j/AAAA', at: null }] });
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url.startsWith('https://generativelanguage.googleapis.com/'), true);
+    assert.equal(calls[0].headers.get('x-goog-api-key'), key);
+    assert.equal(calls[0].url.includes(key), false);
+    assert.equal(calls[0].body.includes(key), false);
+    assert.equal(calls[0].body.includes('/9j/AAAA'), true);
+    assert.match(result.text, /Observed frame/);
+    assert.equal(result.basis, 'Supplied image');
+  } finally {
+    globalThis.fetch = original;
+    if (previous === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = previous;
+  }
+});
+test('Grid media analysis sends nothing when Gemini is not configured', async () => {
+  const previous = process.env.GEMINI_API_KEY;
+  delete process.env.GEMINI_API_KEY;
+  const original = globalThis.fetch;
+  let called = false;
+  globalThis.fetch = async () => { called = true; return Response.json({}); };
+  try {
+    await assert.rejects(() => analyzeGridMedia({ requestId: '123e4567-e89b-12d3-a456-426614174000', kind: 'audio', title: 'Clip', question: 'Summarize.', transcript: 'Spoken words.', frames: [] }), /Nothing was sent/);
+    assert.equal(called, false);
+  } finally {
+    globalThis.fetch = original;
+    if (previous === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = previous;
+  }
 });

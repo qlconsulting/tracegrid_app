@@ -133,6 +133,8 @@ Worker secret names present after the 2026-10-02 transfer: `ALTGEN_API_KEY`, `AN
 
 `MCP_TOKEN_VAULT_KEY` encrypts saved MCP tokens in the journal. It is not a provider alias. If it is missing, token saves fail closed. Do not put it in a provider grant list.
 
+`GEMINI_API_KEY` is the Grid Imagery, Audio Studio and Video Studio analysis key. `lib/tracegrid/grid/analysis.ts` sends it only as `x-goog-api-key` to `generativelanguage.googleapis.com`. A missing key sends nothing. It is not a Teable fallback and it is not `GOOGLE_FACT_CHECK_TOOLS_KEY` or `GOOGLE_TRANSLATE_API_KEY`.
+
 ClickHouse is not a collector and not the journal. `lib/tracegrid/runtime/clickhouse.ts` reads `CLICKHOUSE_QUERY_URL`, then `CLICKHOUSE_DEVELOPER_KEY_ID` and `CLICKHOUSE_DEVELOPER_KEY` when that secret is a single token. A copied `keyId:keySecret` value is used when the id before the colon is one of those key ids. Otherwise it reads `CLICKHOUSE_KEY_ID` and `CLICKHOUSE_KEY`. It does not read the admin key. The URL must be `https://queries.clickhouse.cloud/service/{serviceId}/run`. The key is an organization API key sent as HTTP Basic. It is not a SQL password. A missing URL or key sends nothing. Do not put the key in source, in `mcp.json`, or in the URL.
 
 ## Storage rules that are already decided

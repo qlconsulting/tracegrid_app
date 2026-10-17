@@ -6,7 +6,8 @@ import { planSchema, reviewedPlanSchema, type MissionPlan } from '../lib/tracegr
 import { EXTERNAL_SEARCH_DIRECTIVE } from '../lib/tracegrid/conductor/source-handoff';
 import { callableTools, coverageDrift, enforceToolCoverage, gridlockRoutedIds, proposalOnly, TOOL_COVERAGE_NAME, TOOL_COVERAGE_RULE, type CallableTool, type CoverageCatalog, type CoverageTool } from '../lib/tracegrid/conductor/tool-coverage';
 import { agentToolNeeds } from '../lib/tracegrid/conductor/tool-needs';
-import { AGENT_RUN_TOOL_LIMIT, allocateAgentTools, SPLIT_OPS_NAME, toolAssignmentViolation } from '../lib/tracegrid/governance/split-ops';
+import { AGENT_TOOL_CEILING } from '../lib/tracegrid/agents/governance';
+import { allocateAgentTools, toolAssignmentViolation } from '../lib/tracegrid/governance/split-ops';
 import type { SourceId } from '../lib/tracegrid/source-governance';
 import { abstractCategoryFor } from '../lib/tracegrid/gridlock/taxonomy';
 import { candidateAgentIds, MCP_REGISTRY } from '../lib/tracegrid/mcp-registry';
@@ -37,17 +38,17 @@ const governed = (value: MissionPlan, agentId: string) => {
 };
 const agentTools = (value: MissionPlan, agentId: string) => [...new Set(value.tasks.filter(item => item.agentId === agentId).map(item => item.toolId))];
 
-test('every relevant MCP server listed for a tasked agent runs, then its next most necessary tools up to 15', () => {
+test('every relevant MCP server listed for a tasked agent runs, then its next most necessary tools up to 10', () => {
   const { catalog, callable } = world(servers(5, 'OPEN_WEB_INTEL', 's', 4), [['OPEN_WEB_INTEL', 'primary']]);
   const { plan: covered, coverage } = enforceToolCoverage(plan(task('a3', 's02:read_s02_3')), catalog, callable, 'Collect reporting on the port strike');
   const tools = agentTools(covered, 'a3');
-  assert.equal(tools.length, AGENT_RUN_TOOL_LIMIT);
+  assert.equal(tools.length, AGENT_TOOL_CEILING);
   assert.deepEqual(new Set(tools.map(id => id.split(':')[0])), new Set(['s00', 's01', 's02', 's03', 's04']), 'every server runs');
   assert.deepEqual(tools.slice(0, 5), ['s02:read_s02_3', 's00:read_s00_0', 's01:read_s01_0', 's03:read_s03_0', 's04:read_s04_0'], 'the proposal first, then one lead per server, then more tools');
   assert.deepEqual([coverage[0].required, coverage[0].splitOps, coverage[0].relevantServers, coverage[0].exercisedServers], [5, false, 5, 5]);
   const allocation = governed(covered, 'a3');
-  assert.deepEqual([allocation.splitOps, allocation.unassigned, allocation.violation, allocation.toolIds.length], [undefined, [], null, AGENT_RUN_TOOL_LIMIT]);
-  assert.match(covered.gaps.at(-1)!, new RegExp(`^${TOOL_COVERAGE_NAME} · a3 runs 15 tools on 5 of 5 relevant servers\\.$`));
+  assert.deepEqual([allocation.splitOps, allocation.unassigned, allocation.violation, allocation.toolIds.length], [undefined, [], null, AGENT_TOOL_CEILING]);
+  assert.match(covered.gaps.at(-1)!, new RegExp(`^${TOOL_COVERAGE_NAME} · a3 runs 10 tools on 5 of 5 relevant servers\\.$`));
 
   const few = world(servers(3, 'OPEN_WEB_INTEL', 's', 2), [['OPEN_WEB_INTEL', 'primary']]);
   const small = enforceToolCoverage(plan(task('a3', 's00:read_s00_0')), few.catalog, few.callable, '').plan;
@@ -90,37 +91,38 @@ test('GRIDLOCK-routed tools run whatever their effect; containment still refuses
   assert.deepEqual(gridlockRoutedIds(catalog).filter(id => id.startsWith('api:') || id.startsWith('feed:')), [], 'only tools GRIDLOCK routed carry a category');
 });
 
-test('more than 15 required servers puts the agent into TraceGrid split ops, and required servers beyond 30 are reported', () => {
+test('more than 10 required servers stops at the agent ceiling and reports the rest', () => {
   const twenty = world(servers(20, 'OPEN_WEB_INTEL'), [['OPEN_WEB_INTEL', 'primary']]);
   const { plan: split, coverage } = enforceToolCoverage(plan(task('a3', 's07:read_s07_0')), twenty.catalog, twenty.callable, '');
-  assert.equal(agentTools(split, 'a3').length, 20);
-  assert.deepEqual([coverage[0].required, coverage[0].splitOps, coverage[0].unassigned], [20, true, []]);
+  assert.equal(agentTools(split, 'a3').length, AGENT_TOOL_CEILING);
+  assert.deepEqual([coverage[0].required, coverage[0].splitOps, coverage[0].unassigned.length], [20, false, 10]);
   const allocation = governed(split, 'a3');
-  assert.deepEqual([allocation.splitOps?.first.length, allocation.splitOps?.second.length, allocation.unassigned, allocation.violation], [15, 5, [], null]);
-  assert.match(split.gaps.at(-1)!, new RegExp(`20 are required, more than 15, so it runs in ${SPLIT_OPS_NAME}: 15 tools on replicas 1 to 16 and 5 on replicas 17 to 32\\.`));
+  assert.equal(allocation.splitOps, undefined);
+  assert.equal(allocation.toolIds.length, AGENT_TOOL_CEILING);
+  assert.match(split.gaps.at(-1)!, /Required but beyond the 10 tools this agent carries:/);
 
   const forty = world(servers(40, 'OPEN_WEB_INTEL', 's', 3), [['OPEN_WEB_INTEL', 'primary']]);
   const { plan: full, coverage: [capped] } = enforceToolCoverage(plan(task('a3', 's00:read_s00_0')), forty.catalog, forty.callable, '');
-  assert.deepEqual([agentTools(full, 'a3').length, capped.required, capped.unassigned.length], [30, 40, 10]);
-  assert.equal(new Set(agentTools(full, 'a3').map(id => id.split(':')[0])).size, 30, 'split ops spends its 30 tools on 30 different servers');
+  assert.deepEqual([agentTools(full, 'a3').length, capped.required, capped.unassigned.length], [AGENT_TOOL_CEILING, 40, 30]);
+  assert.equal(new Set(agentTools(full, 'a3').map(id => id.split(':')[0])).size, AGENT_TOOL_CEILING, 'the ceiling spends its 10 tools on 10 different servers');
   const capacity = governed(full, 'a3');
-  assert.deepEqual([capacity.splitOps?.first.length, capacity.splitOps?.second.length, capacity.unassigned, capacity.violation], [15, 15, [], null]);
-  assert.match(full.gaps.at(-1)!, /Required but beyond the 30 tools TraceGrid split ops holds: read_s30_0 \(s30 MCP\), .* and 4 more\./);
+  assert.equal(capacity.splitOps, undefined);
+  assert.match(full.gaps.at(-1)!, /Required but beyond the 10 tools this agent carries:/);
   assert.equal(reviewedPlanSchema.safeParse(full).success, true);
   assert.equal(planSchema.safeParse(full).success, false, 'a planner still proposes at most eight tasks');
 });
 
-test('only servers in resolved categories count toward split ops; candidate servers fill the 15 and the rest are reported', () => {
+test('only servers in resolved categories fill the ceiling first; candidate servers left out are reported', () => {
   const { catalog, callable } = world([...servers(10, 'OPEN_WEB_INTEL', 'r'), ...servers(10, 'MEDIA_EXTRACTION', 'c')], [['OPEN_WEB_INTEL', 'primary'], ['MEDIA_EXTRACTION', 'candidate']]);
   const { plan: covered, coverage: [entry] } = enforceToolCoverage(plan(task('a3', 'r00:read_r00_0')), catalog, callable, '');
-  assert.deepEqual([entry.required, entry.splitOps, agentTools(covered, 'a3').length, entry.deferred.length], [10, false, 15, 5]);
-  assert.deepEqual(agentTools(covered, 'a3').filter(id => id.startsWith('c')), ['c00:read_c00_0', 'c01:read_c01_0', 'c02:read_c02_0', 'c03:read_c03_0', 'c04:read_c04_0']);
-  assert.match(covered.gaps.at(-1)!, /Not run because a3 already holds 15 tools: read_c05_0 \(c05 MCP\), .*read_c09_0 \(c09 MCP\)\.$/);
+  assert.deepEqual([entry.required, entry.splitOps, agentTools(covered, 'a3').length, entry.deferred.length], [10, false, AGENT_TOOL_CEILING, 10]);
+  assert.deepEqual(agentTools(covered, 'a3').filter(id => id.startsWith('c')), []);
+  assert.match(covered.gaps.at(-1)!, /Not run because a3 already holds 10 tools:/);
   const coverageCategory = world(servers(18, 'OPEN_WEB_INTEL'), [['CRIME_PUBLIC_SAFETY', 'primary'], ['OPEN_WEB_INTEL', 'coverage']]);
-  assert.equal(enforceToolCoverage(plan(task('a3', 's00:read_s00_0')), coverageCategory.catalog, coverageCategory.callable, '').coverage[0].splitOps, true, 'servers covering a resolved category with no connected server are required');
+  assert.equal(enforceToolCoverage(plan(task('a3', 's00:read_s00_0')), coverageCategory.catalog, coverageCategory.callable, '').coverage[0].splitOps, false, 'coverage reports the extra required servers instead of opening split ops');
   const unrouted = world(servers(18, 'OPEN_WEB_INTEL'), []);
   const fallback = enforceToolCoverage(plan(task('a3', 's00:read_s00_0')), { tools: unrouted.catalog.tools }, unrouted.callable, '');
-  assert.deepEqual([fallback.coverage[0].splitOps, agentTools(fallback.plan, 'a3').length], [false, 15], 'with no GRIDLOCK routing the top 15 run and split ops never starts');
+  assert.deepEqual([fallback.coverage[0].splitOps, agentTools(fallback.plan, 'a3').length], [false, AGENT_TOOL_CEILING], 'with no GRIDLOCK routing the top 10 run and split ops never starts');
 });
 
 test('the mission text picks each server\'s lead tool, and the same inputs always give the same plan', () => {
@@ -175,7 +177,7 @@ test('the conductor applies coverage to every proposal and revision, reports dri
   assert.match(interactive, /const allocation=allocateAgentTools\(agentToolNeeds\(agentId,planned\.tasks\)\);/, 'assignment still sizes every agent with the governed split ops rule');
   assert.match(readFileSync('lib/tracegrid/conductor/plan-review.ts', 'utf8'), /const plan=reviewedPlanSchema\.parse\(raw\) as MissionPlan;/);
   assert.match(readFileSync('lib/tracegrid/conductor/service.ts', 'utf8'), /\$\{COMMAND_TOOL_RULE\} \$\{SPLIT_OPS_RULE\} \$\{TOOL_COVERAGE_RULE\}/);
-  assert.match(TOOL_COVERAGE_RULE, /more than 15 required servers, it enters TraceGrid split ops/);
+  assert.match(TOOL_COVERAGE_RULE, /until it holds 10, including its two baseline slots/);
 });
 
 async function assignedAgent(env: ReturnType<typeof planEnvironment>, id: string, agentId: string) {
@@ -185,7 +187,7 @@ async function assignedAgent(env: ReturnType<typeof planEnvironment>, id: string
   return { run, agent: run.agents.find(item => item.id === agentId)! };
 }
 
-test('end to end without GRIDLOCK routing: the conductor runs the top 15 servers and never starts split ops', async () => {
+test('end to end without GRIDLOCK routing: the conductor runs the top 10 servers and never starts split ops', async () => {
   const env = planEnvironment();
   const seed = env.state;
   for (let index = 2; index <= 21; index++) {
@@ -197,22 +199,22 @@ test('end to end without GRIDLOCK routing: the conductor runs the top 15 servers
   const id = await beginReview(env);
   const review = (await toReview(env, id)).planReview!;
   const tools = [...new Set(review.plan.tasks.filter(item => item.agentId === 'agent-1').map(item => item.toolId))];
-  assert.equal(tools.length, AGENT_RUN_TOOL_LIMIT);
-  assert.equal(new Set(tools.map(toolId => seed.tools.find(item => item.id === toolId)!.connectionId)).size, AGENT_RUN_TOOL_LIMIT, 'one tool on each of 15 servers');
-  assert.ok(review.plan.gaps.includes(`${TOOL_COVERAGE_NAME} · Controlled collector runs 15 tools on 15 of 21 relevant servers. Not run because Controlled collector already holds 15 tools: Lookup (Controlled server 16), Lookup (Controlled server 17), Lookup (Controlled server 18), Lookup (Controlled server 19), Lookup (Controlled server 20), Lookup (Controlled server 21).`));
+  assert.equal(tools.length, AGENT_TOOL_CEILING);
+  assert.equal(new Set(tools.map(toolId => seed.tools.find(item => item.id === toolId)!.connectionId)).size, AGENT_TOOL_CEILING, 'one tool on each of 10 servers');
+  assert.ok(review.plan.gaps.some(gap => gap.startsWith(`${TOOL_COVERAGE_NAME} · Controlled collector runs 10 tools on 10 of 21 relevant servers.`)), review.plan.gaps.join(' | '));
   const { agent } = await assignedAgent(env, id, 'agent-1');
   assert.deepEqual([[...agent.toolIds].sort(), agent.splitOps], [[...tools].sort(), undefined]);
 });
 
-test('end to end with GRIDLOCK routing: people sourcing is system-embedded, so of 19 relevant registry servers the agent runs the 13 that are not; no split ops', async () => {
+test('end to end with GRIDLOCK routing: people sourcing is system-embedded, and the agent carries 10 of the offered registry servers', async () => {
   // Owner direction, 2026-10-16: people sourcing is the system's (the people/business base enriches the confirmed entities at the start of
   // execution), so its servers are not offered to mission agents. GRIDLOCK still routes to the category; the agent covers the rest.
   const wanted = new Set(['CORPORATE_REGISTRY', 'FINANCIAL_MARKETS', 'PEOPLE_SOURCING']);
   const categoryOf = (server: typeof MCP_REGISTRY.servers[number]) => abstractCategoryFor({ key: `registry:${server.id}`, providerId: server.id, provider: server.name, name: server.name, capability: server.summary ?? '' }).category;
   const servers = MCP_REGISTRY.servers.filter(server => (candidateAgentIds(server.id) ?? []).includes('a7') && wanted.has(categoryOf(server)));
-  assert.equal(servers.length, 19);
+  assert.equal(servers.length, 16);
   const offered = servers.filter(server => !systemEmbeddedCategory(categoryOf(server)));
-  assert.equal(offered.length, 13); assert.equal(servers.length - offered.length, 6, 'six people-sourcing servers are system-embedded');
+  assert.equal(offered.length, 13); assert.equal(servers.length - offered.length, 3, 'three people-sourcing servers are system-embedded');
   let proposed = '';
   const env = planEnvironment(phase => phase === 'plan' ? { tasks: [{ agentId: 'a7', toolId: proposed, task: 'Research the company records, owners and prices for the mission.', sources: ['web'] }], gaps: [], blockers: [] } : undefined);
   const seed = env.state;
@@ -228,8 +230,9 @@ test('end to end with GRIDLOCK routing: people sourcing is system-embedded, so o
   const plan = env.generations.find(item => item.phase === 'plan' && item.agentId === 'a1')!.payload as { gridlock: { categories: { category: string; priority: string }[] } };
   assert.deepEqual(plan.gridlock.categories.filter(entry => entry.priority === 'primary').map(entry => entry.category), ['CORPORATE_REGISTRY', 'FINANCIAL_MARKETS', 'PEOPLE_SOURCING']);
   const tools = review.plan.tasks.filter(item => item.agentId === 'a7').map(item => item.toolId);
-  assert.deepEqual([...tools].sort(), offered.map(server => `provider_${server.id}:search_records`).sort(), 'every offered server has one task; no people-sourcing server does');
-  assert.ok(review.plan.gaps.includes(`${TOOL_COVERAGE_NAME} · Entity and record research runs 13 tools on 13 of 13 relevant servers.`), review.plan.gaps.join(' | '));
+  assert.equal(tools.length, AGENT_TOOL_CEILING, 'the agent carries 10 of the offered servers');
+  assert.ok(tools.every(toolId => offered.some(server => toolId === `provider_${server.id}:search_records`)), 'no people-sourcing server is tasked');
+  assert.ok(review.plan.gaps.some(gap => gap.includes('Entity and record research runs 10 tools')), review.plan.gaps.join(' | '));
   const { run, agent } = await assignedAgent(env, id, 'a7');
   assert.deepEqual(run.blockers, []);
   assert.deepEqual([agent.splitOps, agent.status], [undefined, 'Assigned after plan acceptance']);
