@@ -1,0 +1,28 @@
+name: Diagnose mission continuity
+on:
+  push:
+    branches: [claude/ci-diagnose]
+  workflow_dispatch:
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pnpm install --ignore-scripts --no-frozen-lockfile
+      - name: Run mission continuity and surface failures as annotations
+        shell: bash
+        run: |
+          set +e
+          pnpm test:mission-continuity > continuity.log 2>&1
+          code=$?
+          echo "exit=$code"
+          # Surface every failing subtest and the lines around its error as annotations (readable through the API).
+          grep -n "^not ok\|^    not ok\|^# fail\|^# pass" continuity.log | head -40 | while IFS= read -r line; do echo "::warning title=TAP::${line:0:1000}"; done
+          awk '/not ok/{p=40} p>0{print; p--}' continuity.log | sed 's/%/%25/g; s/\r/%0D/g' | head -400 | awk 'BEGIN{b=""} {b=b $0 "%0A"; if (length(b)>3500){print "::error title=detail::" b; b=""}} END{if(b!="")print "::error title=detail::" b}'
+          exit $code
