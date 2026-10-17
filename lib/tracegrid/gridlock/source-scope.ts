@@ -77,7 +77,6 @@ const RULES: readonly Rule[] = [
   { providers: ['paperguide-api', 'paperguide-mcp'], tools: /search|paper|read|fetch/, sources: ['academic'], reach: 'direct' },
   { providers: ['fbi-crime-mcp', 'fbi-cde-mcp', 'govinfo-mcp', 'legismcp'], tools: /./, sources: ['us-government'], reach: 'direct' },
   { providers: ['off-nadir-delta-mcp'], tools: /^(get_world_brief|ask_analyst|get_analyst_job|query_developments|get_event_thread|query_signals|assess_signal|search_entities|get_entity)$/, sources: ['intelligence'], reach: 'direct' },
-  { providers: ['connectsafely-mcp', 'connectsafely-api', 'chooseflow-mcp'], tools: /search|profile|compan|group|school|people|person/, sources: ['linkedin'], reach: 'direct' },
 ];
 /** Servers that are registered but not connected yet, by what they would collect once an administrator connects them. */
 const PLANNED: Readonly<Record<string, SourceMapping>> = {

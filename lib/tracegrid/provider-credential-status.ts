@@ -14,11 +14,8 @@ export type ProviderCredentialStatus = {
 
 /** These secrets are related, but cannot authenticate the supplied OAuth or public endpoint. */
 const RELATED_SECRETS: Partial<Record<ProviderId, readonly string[]>> = {
-  'reap-mcp': ['REAP_AI_API_KEY'],
   'paperguide-mcp': ['PAPER_GUIDE_API_KEY'],
-  'fuse-mcp': ['FUSE_AI_API_KEY'],
   'tubeonai-mcp': ['TUBE_ON_DEVELOPER_API_KEY'],
-  'blitzreels-mcp': ['BLITZREELS_API_KEY'],
   'pubmed-mcp': ['PUB_MED_API_KEY'],
 };
 
@@ -33,10 +30,10 @@ export function providerCredentialStatus(provider: ProviderDefinition, connectio
     const selectedAlias = providerSecretAlias(provider.id, inventory.grantedSecrets);
     if (selectedAlias) {
       if (!inventory.availableSecrets.includes(selectedAlias)) return { ...base, selectedAlias, state: 'runtime-unavailable', label: 'Granted · runtime update needed', detail: `${selectedAlias} is granted but unavailable in this running app. Refresh the managed environment and check the published deployment before testing.`, canTest: false };
-      return { ...base, selectedAlias, state: 'supplied', label: provider.id === 'blitzreels-mcp' ? 'OAuth token supplied' : 'Key supplied', detail: `${selectedAlias} is granted and available. An explicit connection test verifies whether the provider accepts it.`, canTest: true };
+      return { ...base, selectedAlias, state: 'supplied', label: 'Key supplied', detail: `${selectedAlias} is granted and available. An explicit connection test verifies whether the provider accepts it.`, canTest: true };
     }
     if (auth.optional) return { ...base, state: 'optional', label: 'Optional key not supplied', detail: `The public tier needs no key. ${auth.alias} is optional for higher limits.`, canTest: true };
-    return { ...base, state: 'missing', label: provider.id === 'blitzreels-mcp' ? 'OAuth access token required' : 'Secret required', detail: `Grant ${aliases.join(' or ')} to this app.`, canTest: false };
+    return { ...base, state: 'missing', label: 'Secret required', detail: `Grant ${aliases.join(' or ')} to this app.`, canTest: false };
   }
   if (mcpBrowserOAuth(provider.id)) return { ...base, state: 'token-required', label: 'Browser authorization required', detail: 'Select Connect with OAuth to sign in with the provider. TraceGrid securely saves the access token and checks the connection after authorization.', canTest: false };
   if (keylessProvider(provider.id)) return { ...base, state: 'not-required', label: 'No secret required', detail: 'This public endpoint does not require a secret variable.', canTest: true };
