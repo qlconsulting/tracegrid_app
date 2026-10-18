@@ -16,8 +16,8 @@ const slot = (providerId: string, label: string): BaselineSlot => ({ providerId,
  * LeadsAgent has no catalog entry, so that slot stays empty until Quintin names it.
  */
 export const AGENT_ORCHESTRATION: Record<AgentId, { name: string; brain: AgentBrain; slots: readonly [BaselineSlot, BaselineSlot] }> = {
-  a1: { name: 'Mission Conductor', brain: 'teable', slots: [empty(), empty()] },
-  a2: { name: 'Planning', brain: 'teable', slots: [empty(), empty()] },
+  a1: { name: 'Mission Conductor', brain: 'anthropic', slots: [empty(), empty()] },
+  a2: { name: 'Planning', brain: 'anthropic', slots: [empty(), empty()] },
   a3: { name: 'Public Page Collection', brain: 'xai', slots: [slot('rtrvr-mcp', 'Retriever'), slot('notte-mcp', 'Notte')] },
   a4: { name: 'Public Social Monitoring', brain: 'xai', slots: [empty(), empty()] },
   a5: { name: 'Entity Discovery', brain: 'xai', slots: [slot('keenable-mcp', 'Keenable'), slot('brightdata-mcp', 'Bright Data')] },
@@ -25,7 +25,7 @@ export const AGENT_ORCHESTRATION: Record<AgentId, { name: string; brain: AgentBr
   a7: { name: 'Entity and Record Research', brain: 'anthropic', slots: [empty('LeadsAgent'), slot('tracetify-mcp', 'Tracetify')] },
   a8: { name: 'Artifact Extraction', brain: 'google', slots: [slot('miromiro-mcp', 'MiroMiro'), slot('customjs-mcp', 'CustomJS')] },
   a9: { name: 'Local Context', brain: 'google', slots: [slot('tavily-mcp', 'Tavily'), slot('worldmonitor', 'World Monitor')] },
-  a10: { name: 'Technical Analysis', brain: 'teable', slots: [slot('tavily-mcp', 'Tavily'), slot('worldmonitor', 'World Monitor')] },
+  a10: { name: 'Technical Analysis', brain: 'anthropic', slots: [slot('tavily-mcp', 'Tavily'), slot('worldmonitor', 'World Monitor')] },
   a11: { name: 'QA/QC', brain: 'anthropic', slots: [empty(), empty()] },
   a12: { name: 'Sentiment', brain: 'google', slots: [slot('tavily-mcp', 'Tavily'), slot('worldmonitor', 'World Monitor')] },
 };

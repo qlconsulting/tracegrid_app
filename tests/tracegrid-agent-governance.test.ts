@@ -6,12 +6,12 @@ import { agentReasoningClient } from '../lib/tracegrid/agents/provider-clients';
 test('each agent has one encoded brain and two initialized baseline slots', () => {
   assert.equal(Object.keys(AGENT_ORCHESTRATION).length, 12);
   assert.deepEqual(Object.values(AGENT_ORCHESTRATION).map(agent => agent.slots.length), Array(12).fill(2));
-  assert.equal(AGENT_ORCHESTRATION.a1.brain, 'teable');
-  assert.equal(AGENT_ORCHESTRATION.a2.brain, 'teable');
-  assert.equal(AGENT_ORCHESTRATION.a10.brain, 'teable');
+  assert.equal(AGENT_ORCHESTRATION.a1.brain, 'anthropic');
+  assert.equal(AGENT_ORCHESTRATION.a2.brain, 'anthropic');
+  assert.equal(AGENT_ORCHESTRATION.a10.brain, 'anthropic');
   assert.deepEqual([AGENT_ORCHESTRATION.a3.brain, AGENT_ORCHESTRATION.a4.brain, AGENT_ORCHESTRATION.a5.brain], ['xai', 'xai', 'xai']);
   assert.deepEqual([AGENT_ORCHESTRATION.a6.brain, AGENT_ORCHESTRATION.a8.brain, AGENT_ORCHESTRATION.a9.brain, AGENT_ORCHESTRATION.a12.brain], ['google', 'google', 'google', 'google']);
-  assert.deepEqual([AGENT_ORCHESTRATION.a7.brain, AGENT_ORCHESTRATION.a11.brain], ['anthropic', 'anthropic']);
+  assert.deepEqual([AGENT_ORCHESTRATION.a1.brain, AGENT_ORCHESTRATION.a2.brain, AGENT_ORCHESTRATION.a7.brain, AGENT_ORCHESTRATION.a10.brain, AGENT_ORCHESTRATION.a11.brain], ['anthropic', 'anthropic', 'anthropic', 'anthropic', 'anthropic']);
   assert.deepEqual(baselineProviderIds('a3'), ['rtrvr-mcp', 'notte-mcp']);
   assert.deepEqual(baselineProviderIds('a5'), ['keenable-mcp', 'brightdata-mcp']);
   assert.deepEqual(baselineProviderIds('a8'), ['miromiro-mcp', 'customjs-mcp']);
@@ -55,11 +55,13 @@ test('a Teable agent uses only the agents key and never the base token', async (
   delete process.env.TEABLE_AGENTS_API_KEY;
   globalThis.fetch = (() => { throw new Error('sent'); }) as typeof fetch;
   try {
-    await assert.rejects(agentReasoningClient('a1', undefined, 'controlled-model'), /Nothing was sent/);
+    // No standing agent uses the Teable brain, so the Teable path is exercised through a non-agent id,
+    // which agentBrain() resolves to 'teable'. This keeps the base-token-never-sent guard under test.
+    await assert.rejects(agentReasoningClient('teable-probe', undefined, 'controlled-model'), /Nothing was sent/);
     process.env.TEABLE_AGENTS_API_KEY = 'base-token';
-    await assert.rejects(agentReasoningClient('a1', undefined, 'controlled-model'), /Nothing was sent/);
+    await assert.rejects(agentReasoningClient('teable-probe', undefined, 'controlled-model'), /Nothing was sent/);
     process.env.TEABLE_AGENTS_API_KEY = 'agents-token';
-    const reasoning = await agentReasoningClient('a1', undefined, 'controlled-model');
+    const reasoning = await agentReasoningClient('teable-probe', undefined, 'controlled-model');
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const request = input instanceof Request ? input : new Request(input, init);
       headers.push(request.headers.get('x-api-key') ?? '');
