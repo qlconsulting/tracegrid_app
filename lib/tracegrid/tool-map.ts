@@ -17,6 +17,8 @@ import { createHeadCache } from './runtime/head-cache';
 import type { IntakeState } from './gridlock/gateway';
 import { ABSTRACT_CATEGORY_FIELD, alignAbstractCategoryChoices, ensureAbstractCategoryField, ensureSourceScopeFields, inspectAbstractCategoryField, inspectSourceScopeFields, requireAbstractCategory, type FieldDetails, type FieldState, type SourceFieldDetails } from './gridlock/migration';
 import { routeMission, type MissionRouting } from './gridlock/planner';
+import { applyGridlockManifest, type GridlockSnapshot, type GridlockCapability, type GridlockTool, providerIdFromToolKey } from './gridlock/table-router';
+import { TEABLE_BASE } from './agents/governance';
 import { parseSourceReach, parseSourceScope, sourceLabels, sourceScopeFor, SOURCE_REACH_FIELD, SOURCE_REACH_LABELS, SOURCE_SCOPE_FIELD, type SourceReach } from './gridlock/source-scope';
 import { abstractCategoryFor } from './gridlock/taxonomy';
 import { nativeReferenceRows } from './native-reference';
@@ -456,12 +458,51 @@ const categoryRow = (row: ToolMapRow): CategoryToolRow => ({
  */
 // Every preparation step plans from the same saved map; a failed read is not kept. Dispatch still checks grants and tool access itself.
 const planningRows = createHeadCache<CategoryToolRow[]>(60000);
+const gridlockSnapshot = createHeadCache<GridlockSnapshot | null>(60000);
+
+function textCell(row: Record<string, unknown>, name: string): string {
+  return String(row[name] ?? '');
+}
+
+/** Router-side read of the seeded GRIDLOCK tables. Agents never call this during a run. */
+async function loadGridlockSnapshot(): Promise<GridlockSnapshot | null> {
+  const base = TEABLE_BASE.baseId;
+  const capabilities: GridlockCapability[] = [];
+  const tools: GridlockTool[] = [];
+  for (let offset = 0; offset < 5000; offset += 200) {
+    const page = await sqlQuery(base, `SELECT "Capability", "Eligible_Agents", "Required_Capability", "Enabling_Tools_Note" FROM "${base}"."${TEABLE_BASE.gridlock.capabilities}" ORDER BY "__auto_number" LIMIT 200 OFFSET ${offset}`);
+    for (const row of page.rows) capabilities.push({ intake: textCell(row, 'Capability'), capability: textCell(row, 'Required_Capability'), agents: textCell(row, 'Eligible_Agents'), note: textCell(row, 'Enabling_Tools_Note') });
+    if (page.rows.length < 200) break;
+  }
+  for (let offset = 0; offset < 5000; offset += 200) {
+    const page = await sqlQuery(base, `SELECT "Tool_Key", "Agent_IDs", "Functional_Capabilities" FROM "${base}"."${TEABLE_BASE.gridlock.tools}" ORDER BY "__auto_number" LIMIT 200 OFFSET ${offset}`);
+    for (const row of page.rows) {
+      const key = textCell(row, 'Tool_Key');
+      const providerId = providerIdFromToolKey(key) ?? '';
+      tools.push({ key, providerId, agentIds: textCell(row, 'Agent_IDs').split(',').map(id => id.trim()).filter(Boolean), capability: textCell(row, 'Functional_Capabilities') });
+    }
+    if (page.rows.length < 200) break;
+  }
+  return capabilities.length ? { capabilities, tools } : null;
+}
+
+async function enforceManifest(routing: MissionRouting, intake: IntakeState): Promise<MissionRouting> {
+  if (process.env.NODE_TEST_CONTEXT) return routing;
+  try {
+    const snapshot = await gridlockSnapshot.read(loadGridlockSnapshot);
+    if (!snapshot?.capabilities.length) return routing;
+    return applyGridlockManifest(routing, intake, snapshot);
+  } catch {
+    return routing;
+  }
+}
+
 export async function missionToolMap(state: RuntimeState, intake: IntakeState, _options: { refresh?: boolean } = {}): Promise<MissionRouting | undefined> {
   if (!state.connections.some(connection => connection.id.startsWith('provider_'))) return undefined;
   void import('./intelligence/deferred-teable').then(queue => queue.scheduleToolMapSync()).catch(() => undefined);
   try {
     const rows = await planningRows.read(() => teableToolMapReader.rowsForCategories(abstractMcpCategories));
-    if (rows.length) return await routeMission(intake, [], memoryToolMap(rows), 'Mission Tool Map');
+    if (rows.length) return enforceManifest(await routeMission(intake, [], memoryToolMap(rows), 'Mission Tool Map'), intake);
   } catch { /* The connections below hold the same rows. */ }
-  return routeMission(intake, [], memoryToolMap(mapRows(state).map(categoryRow)), 'Mission Tool Map rows from current connections');
+  return enforceManifest(await routeMission(intake, [], memoryToolMap(mapRows(state).map(categoryRow)), 'Mission Tool Map rows from current connections'), intake);
 }

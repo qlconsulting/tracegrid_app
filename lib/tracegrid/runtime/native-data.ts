@@ -79,10 +79,10 @@ export async function queryRuntimeRows(sql: string) {
   inflightReads.set(sql, request);
   return request.then(data => structuredClone(data));
 }
-export async function createLearningRecord(tableId: string, fields: Record<string, unknown>) {
+export async function createLearningRecord(tableId: string, fields: Record<string, unknown>, fieldKeyType: 'id' | 'name' = 'id') {
   assertFrameworkWriteForbidden(tableId);
   if (!/^tbl[a-zA-Z0-9]+$/.test(tableId)) throw new Error('Invalid learning table');
-  return nativeRequest(`/table/${tableId}/record`, { fieldKeyType: 'id', records: [{ fields }] });
+  return nativeRequest(`/table/${tableId}/record`, { fieldKeyType, records: [{ fields }] });
 }
 /** Live task telemetry belongs in Trace Grid DB. This write remains only for isolated verification rows. */
 export async function createRuntimeRecord(fields: Record<string, unknown>) {

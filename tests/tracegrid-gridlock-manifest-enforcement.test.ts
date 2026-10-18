@@ -5,6 +5,7 @@ import {
   mandatedConnectionIds,
   connectionsSatisfyMandate,
 } from '../lib/tracegrid/gridlock/manifest-enforcement';
+import { applyGridlockManifest, resolveGridlockDispatch } from '../lib/tracegrid/gridlock/table-router';
 import { AGENT_TOOL_CEILING, TEABLE_BASE_API_SLOT } from '../lib/tracegrid/agents/governance';
 import { featureBrain, withFeatureModel, type Feature } from '../lib/tracegrid/feature-model';
 
@@ -71,8 +72,30 @@ test('enforceAgentManifest: duplicate proposed tools are de-duplicated in the fi
 
 test('mandatedConnectionIds: Base API plus primary when set; Base API alone when the primary is empty', () => {
   assert.deepEqual(mandatedConnectionIds('a3'), [BASE, 'rtrvr-mcp']); // a3 has an encoded primary
-  assert.deepEqual(mandatedConnectionIds('a4'), [BASE]);              // a4's primary is empty
+  assert.deepEqual(mandatedConnectionIds('a4'), [BASE, 'scrapecreators-mcp']); // a4's social-collection primary
   assert.deepEqual(mandatedConnectionIds('not-an-agent'), [BASE]);    // unknown id still mandates the Base API
+});
+
+test('resolveGridlockDispatch selects eligible agents and fails closed without an allow list', () => {
+  const snapshot = {
+    capabilities: [{ intake: 'Social Media', capability: 'Social platform monitoring', agents: 'a4 Signal Monitor; a12 Sentiment', note: 'SocialCrawl' }],
+    tools: [
+      { key: 'provider_scrapecreators-mcp:tiktok', providerId: 'scrapecreators-mcp', agentIds: ['a4'], capability: 'social' },
+      { key: 'provider_tavily-mcp:search', providerId: 'tavily-mcp', agentIds: ['a12'], capability: 'news' },
+      { key: 'provider_rtrvr-mcp:scrape', providerId: 'rtrvr-mcp', agentIds: ['a3'], capability: 'pages' },
+    ],
+  };
+  const intake = { raw_text_prompt: 'Watch the topic', ui_feature_scopes: [], ui_collection_focus: ['Social Media'] };
+  const dispatch = resolveGridlockDispatch(intake, snapshot);
+  const a4 = dispatch.find(item => item.agentId === 'a4');
+  assert.ok(a4);
+  assert.equal(a4?.toolIds[0], BASE);
+  assert.equal(a4?.toolIds[1], 'scrapecreators-mcp');
+  assert.equal(dispatch.some(item => item.agentId === 'a3'), false);
+  const closed = resolveGridlockDispatch(intake, { capabilities: snapshot.capabilities, tools: [] });
+  assert.deepEqual(closed.find(item => item.agentId === 'a4')?.toolIds, [BASE, 'scrapecreators-mcp']);
+  const routing = applyGridlockManifest({ rows: [{ toolId: 'provider_rtrvr-mcp:scrape', agentIds: ['a3', 'a4'], capability: '', category: 'OPEN_WEB_INTEL', rank: 0 }], gridlock: { status: 'PASS', source: 'test', categories: [], excluded: [], notes: [] } }, intake, snapshot);
+  assert.equal(routing.rows.length, 0);
 });
 
 test('connectionsSatisfyMandate: true only when the Base API leads the dispatched set', () => {

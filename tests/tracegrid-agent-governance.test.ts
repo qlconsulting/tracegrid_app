@@ -16,8 +16,13 @@ test('each agent has one encoded brain and one primary tool (Teable Base API is 
   assert.deepEqual(baselineProviderIds('a3'), ['rtrvr-mcp']);
   assert.deepEqual(baselineProviderIds('a5'), ['keenable-mcp']);
   assert.deepEqual(baselineProviderIds('a8'), ['miromiro-mcp']);
-  assert.deepEqual(baselineProviderIds('a4'), []);
+  assert.deepEqual(baselineProviderIds('a1'), ['tavily-mcp']);
+  assert.deepEqual(baselineProviderIds('a2'), ['tavily-mcp']);
+  assert.deepEqual(baselineProviderIds('a4'), ['scrapecreators-mcp']);
+  assert.deepEqual(baselineProviderIds('a6'), ['govinfo-mcp']);
+  assert.deepEqual(baselineProviderIds('a11'), ['govinfo-mcp']);
   assert.equal(AGENT_ORCHESTRATION.a7.primary.providerId, 'tracetify-mcp');
+  assert.equal(AGENT_ORCHESTRATION.a4.primary.providerId, 'scrapecreators-mcp');
 });
 
 test('the Teable Base API leads as a mandated connection, baselines follow, and the list stops at 10', () => {

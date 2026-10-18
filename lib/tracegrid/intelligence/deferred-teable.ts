@@ -80,9 +80,9 @@ async function applyDeferred(job: DeferredJob) {
     return;
   }
   if (job.kind === 'learning') {
-    const body = JSON.parse(job.payload) as { tableId: string; fields: Record<string, unknown> };
+    const body = JSON.parse(job.payload) as { tableId: string; fields: Record<string, unknown>; fieldKeyType?: 'id' | 'name' };
     const { createLearningRecord } = await import('../runtime/native-data');
-    try { await createLearningRecord(body.tableId, body.fields); } catch { /* A duplicate method key is already stored. */ }
+    try { await createLearningRecord(body.tableId, body.fields, body.fieldKeyType ?? 'id'); } catch { /* A duplicate method key is already stored. */ }
     return;
   }
   if (job.kind === 'repository') {

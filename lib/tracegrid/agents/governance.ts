@@ -104,17 +104,17 @@ const slot = (providerId: string, label: string): BaselineSlot => ({ providerId,
  * The primary may be empty until named; Cursor refines it per agent.
  */
 export const AGENT_ORCHESTRATION: Record<AgentId, { name: string; brain: AgentBrain; primary: BaselineSlot }> = {
-  a1: { name: 'Mission Conductor', brain: 'anthropic', primary: empty() },
-  a2: { name: 'Planning', brain: 'anthropic', primary: empty() },
+  a1: { name: 'Mission Conductor', brain: 'anthropic', primary: slot('tavily-mcp', 'Tavily') },
+  a2: { name: 'Planning', brain: 'anthropic', primary: slot('tavily-mcp', 'Tavily') },
   a3: { name: 'Public Page Collection', brain: 'xai', primary: slot('rtrvr-mcp', 'Retriever') },
-  a4: { name: 'Public Social Monitoring', brain: 'xai', primary: empty() },
+  a4: { name: 'Public Social Monitoring', brain: 'xai', primary: slot('scrapecreators-mcp', 'ScrapeCreators') },
   a5: { name: 'Entity Discovery', brain: 'xai', primary: slot('keenable-mcp', 'Keenable') },
-  a6: { name: 'Validation', brain: 'google', primary: empty() },
+  a6: { name: 'Validation', brain: 'google', primary: slot('govinfo-mcp', 'GovInfo') },
   a7: { name: 'Entity and Record Research', brain: 'anthropic', primary: slot('tracetify-mcp', 'Tracetify') },
   a8: { name: 'Artifact Extraction', brain: 'google', primary: slot('miromiro-mcp', 'MiroMiro') },
   a9: { name: 'Local Context', brain: 'google', primary: slot('tavily-mcp', 'Tavily') },
   a10: { name: 'Technical Analysis', brain: 'anthropic', primary: slot('tavily-mcp', 'Tavily') },
-  a11: { name: 'QA/QC', brain: 'anthropic', primary: empty() },
+  a11: { name: 'QA/QC', brain: 'anthropic', primary: slot('govinfo-mcp', 'GovInfo') },
   a12: { name: 'Sentiment', brain: 'google', primary: slot('tavily-mcp', 'Tavily') },
 };
 

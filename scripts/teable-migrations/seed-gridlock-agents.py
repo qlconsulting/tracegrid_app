@@ -9,9 +9,9 @@ BRAIN = {'a1':'Claude (anthropic)','a2':'Claude (anthropic)','a3':'Grok (xai)','
  'a6':'Gemini (google)','a7':'Claude (anthropic)','a8':'Gemini (google)','a9':'Gemini (google)','a10':'Claude (anthropic)',
  'a11':'Claude (anthropic)','a12':'Gemini (google)'}
 # Primary API = the second baseline slot (slot 1 is always the Teable Base API); empty slots noted.
-PRIMARY = {'a1':'(unset — Conductor, full purview)','a2':'(unset)','a3':'Retriever (rtrvr-mcp)','a4':'(unset — Signal Monitor base)',
- 'a5':'Keenable (keenable-mcp)','a6':'(unset)','a7':'Tracetify (tracetify-mcp)','a8':'MiroMiro (miromiro-mcp)',
- 'a9':'Tavily (tavily-mcp)','a10':'Tavily (tavily-mcp)','a11':'(unset)','a12':'Tavily (tavily-mcp)'}
+PRIMARY = {'a1':'Tavily (tavily-mcp)','a2':'Tavily (tavily-mcp)','a3':'Retriever (rtrvr-mcp)','a4':'ScrapeCreators (scrapecreators-mcp)',
+ 'a5':'Keenable (keenable-mcp)','a6':'GovInfo (govinfo-mcp)','a7':'Tracetify (tracetify-mcp)','a8':'MiroMiro (miromiro-mcp)',
+ 'a9':'Tavily (tavily-mcp)','a10':'Tavily (tavily-mcp)','a11':'GovInfo (govinfo-mcp)','a12':'Tavily (tavily-mcp)'}
 LANE = {'a1':'Mission Conductor','a2':'Planning','a3':'Public Page Collection (Browser Collector)','a4':'Public Social Monitoring (Signal Monitor)',
  'a5':'Entity Discovery','a6':'Validation','a7':'Entity and Record Research','a8':'Artifact Extraction',
  'a9':'Local Context','a10':'Technical Analysis','a11':'QA/QC','a12':'Sentiment'}

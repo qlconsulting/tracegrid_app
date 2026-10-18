@@ -13,7 +13,7 @@ import { traceGridCaller } from '../lib/tracegrid/conductor/auth';
 import { withConductorScope } from '../lib/tracegrid/conductor/scope';
 import type { BroadLearningReview } from '../lib/tracegrid/conductor/learning-review';
 import { appendLearningEntry } from '../lib/tracegrid/runtime/learning-io';
-import tables from '../lib/tracegrid/runtime/learning-tables.json';
+import { agentManifestTable } from '../lib/tracegrid/agents/governance';
 import { administrator } from './runtime-fixtures';
 import { controlledLearning } from './learning-fixtures';
 import { seedCommit } from './storage-fixtures';
@@ -158,7 +158,7 @@ test('the learning storage boundary lets a mission handler save its user\'s inta
     await save();
     const { drainDeferredTeable } = await import('../lib/tracegrid/intelligence/deferred-teable');
     await drainDeferredTeable();
-    assert.deepEqual(posts.filter(href => href.includes('/table/')).map(href => href.split('/table/')[1]), [`${tables.a1.success.id}/record`]);
+    assert.deepEqual(posts.filter(href => href.includes('/table/')).map(href => href.split('/table/')[1]), [`${agentManifestTable('a1')}/record`]);
     state.cognitiveRuns = [intakeRun('mine', 'someone-else', 'intake:boundary')];
     await assert.rejects(save, /limited to this caller/, 'another user\'s intake outcome');
     assert.equal(posts.length, 1);
