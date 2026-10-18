@@ -107,7 +107,7 @@ The app reads Teable through:
 - `TEABLE_AI_API_BASE_URL` and `TEABLE_AI_API_KEY` in `lib/tracegrid/ai.ts`
 - `NEXT_PUBLIC_AUTH_PROVIDERS` in `lib/auth.ts` at runtime
 
-The app does not read `TEABLE_API_KEY` or `TEABLE_TRACEGRID_API_KEY` as the Teable token. Those names exist on the Worker because the Netlify values differed from `TEABLE_APP_TOKEN`. `TEABLE_APP_TOKEN` on the Worker is the local `.env` value from the transfer on 2026-10-02. Its suffix did not match the masked Netlify production value, and Netlify would not unmask production. If Teable calls fail with 401, that token is the first thing to replace. Do not invent a value. Ask Quintin for the production token or copy a dev plaintext whose suffix matches the production mask.
+The app does not read `TEABLE_API_KEY` or `TEABLE_TRACEGRID_API_KEY` as the table token. `TEABLE_API_KEY` is the full-base Worker token. `TEABLE_AGENTS_API_KEY` is agents-only. Agent completions read that name from `lib/tracegrid/agents/teable-credentials.ts` and refuse a missing key or a copy of the base token. The credit-model list still uses `TEABLE_AI_API_KEY`. Table calls still read `TEABLE_APP_TOKEN`. Those names exist on the Worker because the Netlify values differed from `TEABLE_APP_TOKEN`. `TEABLE_APP_TOKEN` on the Worker is the local `.env` value from the transfer on 2026-10-02. Its suffix did not match the masked Netlify production value, and Netlify would not unmask production. If Teable calls fail with 401, that token is the first thing to replace. Do not invent a value. Ask Quintin for the production token or copy a dev plaintext whose suffix matches the production mask.
 
 The journal does not read `NOCODEBACKEND_API_KEY`, `NCB_SECRET_KEY`, `NCB_INSTANCE`, or `NCB_DATA_API_URL`. Those values are not a fallback. The Worker binding `JOURNAL` is the only journal.
 
@@ -134,6 +134,10 @@ Worker secret names present after the 2026-10-02 transfer: `ALTGEN_API_KEY`, `AN
 `MCP_TOKEN_VAULT_KEY` encrypts saved MCP tokens in the journal. It is not a provider alias. If it is missing, token saves fail closed. Do not put it in a provider grant list.
 
 `GEMINI_API_KEY` is the Grid Imagery, Audio Studio and Video Studio analysis key. `lib/tracegrid/grid/analysis.ts` sends it only as `x-goog-api-key` to `generativelanguage.googleapis.com`. A missing key sends nothing. It is not a Teable fallback and it is not `GOOGLE_FACT_CHECK_TOOLS_KEY` or `GOOGLE_TRANSLATE_API_KEY`.
+
+`MENTIONABLE_API_KEY` is the Mentionable MCP key for `mentionable-mcp` (`https://mentionable.ai/api/mcp`). The catalog sends it only as `Authorization: Bearer`. A missing key sends nothing. Read tools are registered for a4, a7 and a12. Write tools are not registered. The name is a Worker secret. Do not put the value in source, URLs, or logs.
+
+`CREATORLOOKUP_API_KEY` is the documented name for `creatorlookup-mcp` (`https://creatorlookup.com/mcp`), Entity Discovery only, `search_creators` only. The Worker already stores the same grant as `CREATOR_LOOKUP_API_KEY`, and that alias is accepted. The catalog sends it only as `Authorization: Bearer`. A missing key sends nothing. Do not add a second secret when that name is already present. Do not put the value in source, URLs, or logs.
 
 ClickHouse is not a collector and not the journal. `lib/tracegrid/runtime/clickhouse.ts` reads `CLICKHOUSE_QUERY_URL`, then `CLICKHOUSE_DEVELOPER_KEY_ID` and `CLICKHOUSE_DEVELOPER_KEY` when that secret is a single token. A copied `keyId:keySecret` value is used when the id before the colon is one of those key ids. Otherwise it reads `CLICKHOUSE_KEY_ID` and `CLICKHOUSE_KEY`. It does not read the admin key. The URL must be `https://queries.clickhouse.cloud/service/{serviceId}/run`. The key is an organization API key sent as HTTP Basic. It is not a SQL password. A missing URL or key sends nothing. Do not put the key in source, in `mcp.json`, or in the URL.
 

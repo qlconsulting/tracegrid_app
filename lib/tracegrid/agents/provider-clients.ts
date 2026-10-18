@@ -5,6 +5,7 @@ import { intelligenceClient, withApiCoordination } from '../runtime/api-call';
 import { GEMINI_API_BASE, GEMINI_DEFAULT_FAST_MODEL, fromGeminiResponse, fromOpenAIChatResponse, toGeminiRequest, toOpenAIChatRequest, type AnthropicMessagesBody } from '../runtime/intelligence-fallback';
 import { RuntimeFailure } from '../runtime/contracts';
 import { agentBrain, type AgentBrain } from './governance';
+import { agentTeableKey } from './teable-credentials';
 
 const XAI_CHAT_URL = 'https://api.x.ai/v1/chat/completions';
 const MODEL_NAME = /^[A-Za-z0-9._:-]{1,80}$/;
@@ -93,7 +94,8 @@ export async function agentReasoningClient(agentId: string, signal?: AbortSignal
   if (brain === 'google') return googleClient(signal);
   if (brain === 'xai') return xaiClient(signal);
   if (brain === 'anthropic') return anthropicClient();
-  if (!process.env.TEABLE_AI_API_BASE_URL?.trim() || !process.env.TEABLE_AI_API_KEY?.trim()) throw new RuntimeFailure('not_configured', 'teable is not configured for this agent. Nothing was sent.', 503);
+  if (!process.env.TEABLE_AI_API_BASE_URL?.trim()) throw new RuntimeFailure('not_configured', 'teable is not configured for this agent. Nothing was sent.', 503);
+  const agentsKey = agentTeableKey();
   const model = teableModel ?? (await getCreditModel()).model;
-  return { model, client: intelligenceClient(process.env.TEABLE_AI_API_BASE_URL,process.env.TEABLE_AI_API_KEY,100000) };
+  return { model, client: intelligenceClient(process.env.TEABLE_AI_API_BASE_URL,agentsKey,100000) };
 }

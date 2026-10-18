@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { z } from 'zod';
-import { PROVIDERS, classifyGrantedSecrets, providerDefinition, providerSecretAlias, providerSecretAliases, providerIds } from '../lib/tracegrid/provider-catalog';
+import { PROVIDERS, classifyGrantedSecrets, directProviderAuth, providerDefinition, providerSecretAlias, providerSecretAliases, providerIds } from '../lib/tracegrid/provider-catalog';
 import { credentialGroup, providerCredentialStatus } from '../lib/tracegrid/provider-credential-status';
 import { providerCredentialInventory } from '../lib/tracegrid/runtime/provider-grants';
 import { TeableCredentialVault } from '../lib/tracegrid/runtime/credentials';
@@ -20,6 +20,13 @@ const connection = (providerId: string): Connection => {
 const status = (id: string, grantedSecrets: string[] = [], availableSecrets = grantedSecrets, saved: Connection | null = connection(id)) => providerCredentialStatus(providerDefinition(id)!, saved, { grantedSecrets, availableSecrets });
 
 test('credential status distinguishes supplied keys, missing keys, runtime availability and public tiers', () => {
+  assert.equal(status('creatorlookup-mcp', ['CREATOR_LOOKUP_API_KEY']).state, 'supplied');
+  assert.equal(providerSecretAlias('creatorlookup-mcp', ['CREATORLOOKUP_API_KEY', 'CREATOR_LOOKUP_API_KEY']), 'CREATORLOOKUP_API_KEY');
+  assert.equal(status('creatorlookup-mcp').state, 'missing');
+  assert.equal(status('mentionable-mcp', ['MENTIONABLE_API_KEY']).state, 'supplied');
+  assert.equal(status('mentionable-mcp').state, 'missing');
+  assert.equal(directProviderAuth('mentionable-mcp')?.header, 'Authorization');
+  assert.equal(providerDefinition('mentionable-mcp')?.endpoint, 'https://mentionable.ai/api/mcp');
   assert.equal(status('apollo-mcp', ['APOLLO_API_KEY']).state, 'supplied');
   assert.equal(status('worldmonitor').state, 'missing');
   assert.equal(status('worldmonitor').canTest, false);

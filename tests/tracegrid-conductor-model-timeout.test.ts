@@ -8,9 +8,9 @@ import { RuntimeFailure } from '../lib/tracegrid/runtime/contracts';
 import { reviewMission } from './plan-review-fixtures';
 
 const context=(signal:AbortSignal):CognitiveContext=>({agent:{id:'a1',name:'Conductor',task:'Review the public research proposal.',expertise:['Research'],status:'Planning',toolIds:[]},input:localMissionInput(reviewMission),mission:reviewMission,configuration:{runArtifacts:{system:'Controlled definition',doctrine:'Preserve provenance',spec:'Review the proposal'}},review:{agentId:'a1',reviewedAt:new Date().toISOString(),successCount:0,failureCount:0,repositoryDigest:'controlled',methodKey:'controlled',reusedSuccessKey:null,matchedFailureKeys:[],relevantSuccesses:[],relevantFailures:[]},signal});
-const originalFetch=globalThis.fetch,originalBase=process.env.TEABLE_AI_API_BASE_URL,originalKey=process.env.TEABLE_AI_API_KEY;
-afterEach(()=>{globalThis.fetch=originalFetch;if(originalBase===undefined)delete process.env.TEABLE_AI_API_BASE_URL;else process.env.TEABLE_AI_API_BASE_URL=originalBase;if(originalKey===undefined)delete process.env.TEABLE_AI_API_KEY;else process.env.TEABLE_AI_API_KEY=originalKey;});
-function wire(messages:(init?:RequestInit)=>Promise<Response>){let calls=0;process.env.TEABLE_AI_API_BASE_URL='https://planning.test';process.env.TEABLE_AI_API_KEY='controlled-private-key';globalThis.fetch=async(input,init)=>{const url=input instanceof Request?input.url:String(input);if(url.endsWith('/models'))return Response.json({models:[{model:'controlled',label:'Controlled',isInstance:true}]});assert.equal(url,'https://planning.test/v1/messages');calls++;return messages(init);};return ()=>calls;}
+const originalFetch=globalThis.fetch,originalBase=process.env.TEABLE_AI_API_BASE_URL,originalKey=process.env.TEABLE_AI_API_KEY,originalAgents=process.env.TEABLE_AGENTS_API_KEY;
+afterEach(()=>{globalThis.fetch=originalFetch;if(originalBase===undefined)delete process.env.TEABLE_AI_API_BASE_URL;else process.env.TEABLE_AI_API_BASE_URL=originalBase;if(originalKey===undefined)delete process.env.TEABLE_AI_API_KEY;else process.env.TEABLE_AI_API_KEY=originalKey;if(originalAgents===undefined)delete process.env.TEABLE_AGENTS_API_KEY;else process.env.TEABLE_AGENTS_API_KEY=originalAgents;});
+function wire(messages:(init?:RequestInit)=>Promise<Response>){let calls=0;process.env.TEABLE_AI_API_BASE_URL='https://planning.test';process.env.TEABLE_AI_API_KEY='controlled-private-key';process.env.TEABLE_AGENTS_API_KEY='controlled-agents-key';globalThis.fetch=async(input,init)=>{const url=input instanceof Request?input.url:String(input);if(url.endsWith('/models'))return Response.json({models:[{model:'controlled',label:'Controlled',isInstance:true}]});assert.equal(url,'https://planning.test/v1/messages');calls++;return messages(init);};return ()=>calls;}
 const unanswered=(init?:RequestInit)=>new Promise<Response>((_,reject)=>{const signal=init?.signal;if(signal?.aborted)return reject(signal.reason);signal?.addEventListener('abort',()=>reject(signal?.reason),{once:true});});
 
 test('a model call cut off by its time limit reports a timeout instead of HTTP 502 and is not retried',async()=>{
@@ -40,7 +40,8 @@ test('the shared model client gives a call 100 seconds instead of cutting it off
 
 test('every Conductor model-call limit stays 10 seconds inside its unchanged 110-second command deadline',()=>{
  const read=(path:string)=>readFileSync(path,'utf8'),interactive=read('lib/tracegrid/conductor/interactive.ts');
- assert.match(read('lib/tracegrid/agents/provider-clients.ts'),/intelligenceClient\(process\.env\.TEABLE_AI_API_BASE_URL,process\.env\.TEABLE_AI_API_KEY,100000\)/);
+ assert.match(read('lib/tracegrid/agents/provider-clients.ts'),/intelligenceClient\(process\.env\.TEABLE_AI_API_BASE_URL,agentsKey,100000\)/);
+ assert.doesNotMatch(read('lib/tracegrid/agents/provider-clients.ts'),/TEABLE_API_KEY/);
  assert.match(interactive,/if\(remaining\(\)<10000\)throw[\s\S]{0,300}return AbortSignal\.timeout\(Math\.min\(100000,remaining\(\)-8000\)\);/);
  assert.match(interactive,/clients\.generate\('plan-review',[\s\S]*signal:AbortSignal\.timeout\(100000\)\}\)\);/);
  assert.doesNotMatch(interactive,/AbortSignal\.timeout\((Math\.min\()?60000/);

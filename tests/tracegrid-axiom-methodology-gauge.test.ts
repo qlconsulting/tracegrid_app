@@ -61,11 +61,13 @@ test('execution gauge: the conductor applies Axiom Forge methodology without rep
   const methodology = foundation.documents.find(document => document.id === 'axiom_forge_methodology_rag')!;
   const previousBase = process.env.TEABLE_AI_API_BASE_URL;
   const previousKey = process.env.TEABLE_AI_API_KEY;
+  const previousAgents = process.env.TEABLE_AGENTS_API_KEY;
   const previousFetch = globalThis.fetch;
   const urls: string[] = [];
   const captures: Capture[] = [];
   process.env.TEABLE_AI_API_BASE_URL = 'https://ai.example.test';
   process.env.TEABLE_AI_API_KEY = 'methodology-gauge-key';
+  process.env.TEABLE_AGENTS_API_KEY = 'methodology-agents-key';
   delete process.env.AXIOMFORGE_URL;
   delete process.env.AXIOM_FORGE_API_KEY;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -125,5 +127,6 @@ test('execution gauge: the conductor applies Axiom Forge methodology without rep
     globalThis.fetch = previousFetch;
     if (previousBase === undefined) delete process.env.TEABLE_AI_API_BASE_URL; else process.env.TEABLE_AI_API_BASE_URL = previousBase;
     if (previousKey === undefined) delete process.env.TEABLE_AI_API_KEY; else process.env.TEABLE_AI_API_KEY = previousKey;
+    if (previousAgents === undefined) delete process.env.TEABLE_AGENTS_API_KEY; else process.env.TEABLE_AGENTS_API_KEY = previousAgents;
   }
 });

@@ -2413,6 +2413,36 @@
    "envPrefix": "MCP_FBI_CRIME",
    "homepage": "https://olyport.com",
    "summary": "FBI UCR crime estimates and arrest statistics. Public connection; no API secret."
+  },
+  {
+   "id": "mentionable-mcp",
+   "name": "Mentionable MCP",
+   "domain": "social-signals",
+   "agents": ["a4", "a7", "a12"],
+   "status": "catalog",
+   "providerId": "mentionable-mcp",
+   "endpoint": "https://mentionable.ai/api/mcp",
+   "transport": "streamable_http",
+   "auth": { "header": "Authorization", "prefix": "Bearer ", "env": ["MENTIONABLE_API_KEY"] },
+   "allowedTools": ["list_projects", "list_prompts", "list_scans", "list_prompt_results", "get_prompt_result", "list_llm_sources", "list_fan_outs", "list_backlink_opportunities", "list_fan_out_extractions", "get_fan_out_extraction", "list_local_places", "list_tracked_links", "get_ai_crawler_overview", "list_ai_crawler_pages", "get_ai_crawler_page", "list_ai_crawler_visits", "list_competitors", "list_competitor_sources", "list_retailers", "get_retailer", "list_products", "get_product", "get_product_share_of_voice", "list_product_prompt_matrix", "list_reddit_threads", "get_reddit_thread", "get_site_health", "list_site_issues", "list_priority_pages", "get_page_fix", "list_bulk_audits", "get_bulk_audit", "list_bulk_audit_competitors", "list_geo_audits", "get_geo_audit", "list_geo_audit_competitors", "list_geo_audit_recommendations", "list_geo_audit_content_ideas", "list_audit_ctas", "list_recommendations", "get_recommendation", "list_content_plan", "get_content_mission", "get_content_map", "list_action_logs"],
+   "envPrefix": "MCP_MENTIONABLE",
+   "homepage": "https://mentionable.ai/en/docs/mcp",
+   "summary": "Brand visibility, citations, competitors and Reddit reads. Writes stay unregistered."
+  },
+  {
+   "id": "creatorlookup-mcp",
+   "name": "CreatorLookup MCP",
+   "domain": "social-signals",
+   "agents": ["a5"],
+   "status": "catalog",
+   "providerId": "creatorlookup-mcp",
+   "endpoint": "https://creatorlookup.com/mcp",
+   "transport": "streamable_http",
+   "auth": { "header": "Authorization", "prefix": "Bearer ", "env": ["CREATORLOOKUP_API_KEY", "CREATOR_LOOKUP_API_KEY"] },
+   "allowedTools": ["search_creators"],
+   "envPrefix": "MCP_CREATORLOOKUP",
+   "homepage": "https://creatorlookup.com/mcp",
+   "summary": "Creator search for Entity Discovery. Exports, history and credit balance stay unregistered."
   }
  ]
 }

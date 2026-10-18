@@ -40,6 +40,43 @@ test('only Quintin can override the orchestration constraints', () => {
   assert.throws(() => assertStructuralOverride(undefined), /Only Quintin/);
 });
 
+test('a Teable agent uses only the agents key and never the base token', async () => {
+  const previousAgents = process.env.TEABLE_AGENTS_API_KEY;
+  const previousBase = process.env.TEABLE_API_KEY;
+  const previousApp = process.env.TEABLE_APP_TOKEN;
+  const previousUrl = process.env.TEABLE_AI_API_BASE_URL;
+  const previousTest = process.env.NODE_TEST_CONTEXT;
+  const original = globalThis.fetch;
+  const headers: string[] = [];
+  process.env.NODE_TEST_CONTEXT = '1';
+  process.env.TEABLE_AI_API_BASE_URL = 'https://agents.test';
+  process.env.TEABLE_API_KEY = 'base-token';
+  process.env.TEABLE_APP_TOKEN = 'app-token';
+  delete process.env.TEABLE_AGENTS_API_KEY;
+  globalThis.fetch = (() => { throw new Error('sent'); }) as typeof fetch;
+  try {
+    await assert.rejects(agentReasoningClient('a1', undefined, 'controlled-model'), /Nothing was sent/);
+    process.env.TEABLE_AGENTS_API_KEY = 'base-token';
+    await assert.rejects(agentReasoningClient('a1', undefined, 'controlled-model'), /Nothing was sent/);
+    process.env.TEABLE_AGENTS_API_KEY = 'agents-token';
+    const reasoning = await agentReasoningClient('a1', undefined, 'controlled-model');
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = input instanceof Request ? input : new Request(input, init);
+      headers.push(request.headers.get('x-api-key') ?? '');
+      return Response.json({ id: 'controlled', type: 'message', role: 'assistant', model: 'controlled-model', content: [{ type: 'text', text: 'ok' }], stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 } });
+    }) as typeof fetch;
+    await reasoning.client.messages.create({ model: reasoning.model, max_tokens: 8, messages: [{ role: 'user', content: 'ok' }] });
+    assert.deepEqual(headers, ['agents-token']);
+  } finally {
+    globalThis.fetch = original;
+    if (previousAgents === undefined) delete process.env.TEABLE_AGENTS_API_KEY; else process.env.TEABLE_AGENTS_API_KEY = previousAgents;
+    if (previousBase === undefined) delete process.env.TEABLE_API_KEY; else process.env.TEABLE_API_KEY = previousBase;
+    if (previousApp === undefined) delete process.env.TEABLE_APP_TOKEN; else process.env.TEABLE_APP_TOKEN = previousApp;
+    if (previousUrl === undefined) delete process.env.TEABLE_AI_API_BASE_URL; else process.env.TEABLE_AI_API_BASE_URL = previousUrl;
+    if (previousTest === undefined) delete process.env.NODE_TEST_CONTEXT; else process.env.NODE_TEST_CONTEXT = previousTest;
+  }
+});
+
 test('a missing provider key sends nothing', async () => {
   const previous = process.env.XAI_API_KEY;
   delete process.env.XAI_API_KEY;
