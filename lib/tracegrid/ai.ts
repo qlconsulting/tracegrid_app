@@ -1,5 +1,6 @@
 import { intakeContext,contextJson } from './governance/intake-context';
 import { creditResponse } from './chat/credit-response';
+import { providerReasoningClient } from './agents/provider-clients';
 import { qolabaIntakeResponse } from './chat/qolaba-response';
 import { QolabaUnavailable, QOLABA_INTAKE_MODEL } from './intake/qolaba';
 import { contextToolkit,appendReferenceNotice,type ContextToolRead } from './chat/context-tools';
@@ -121,6 +122,7 @@ async function generate(tool: Tool, prompt: string, context: GenerationContext, 
   // Request review and cue preview still call Qolaba first. A file is never uploaded to Qolaba.
   const leakShingles = protectedFoundationShingles();
   const qolabaReading=intakeChannel==='review';
+  const sourceGemini=intakeChannel==='source';
   if(qolabaReading&&Date.now()>=qolabaUnavailableUntil){
     try{
       const result=await qolabaIntakeResponse({system,prompt,output:tool,maxTokens,signal,context:reviewContext,toolkit,completeStructuredReply:Boolean(context.chat)});
@@ -132,17 +134,27 @@ async function generate(tool: Tool, prompt: string, context: GenerationContext, 
       if(process.env.QOLABA_API_KEY?.trim())qolabaUnavailableUntil=Date.now()+QOLABA_RECHECK_MS;
     }
   }
+  // Owner policy (2026-10-18): source review runs on the direct Gemini API, with Teable as the logged backup.
+  if(sourceGemini){
+    try{
+      const {client,model}=await providerReasoningClient('google',signal);
+      const result=await creditResponse({client,model,system,prompt,output:tool,maxTokens,signal,context:reviewContext,toolkit,completeStructuredReply:Boolean(context.chat)});
+      assertNoFoundationLeak(result,leakShingles);
+      context.served?.({provider:'google',model});
+      return { result, generatedAt: new Date().toISOString(), modelLabel: 'TraceGrid intake', billing: "tracegrid-axiomforge" as const };
+    }catch(error){if(signal.aborted)throw error;/* fall through to the Teable backup, logged below */}
+  }
   try{
     const model = await getCreditModel(context.preview ? 'sm' : undefined);
     const { baseURL, apiKey } = configuration();
     const client = intelligenceClient(baseURL, apiKey, 90000);
     const result=await creditResponse({client,context:reviewContext,model:model.model,maxTokens,signal,prompt,output:tool,completeStructuredReply:Boolean(context.chat),toolkit,system});
     assertNoFoundationLeak(result, leakShingles);
-    context.served?.({provider:'teable',model:model.model,...(qolabaReading?{fallback:true as const}:{})});
+    context.served?.({provider:'teable',model:model.model,...((qolabaReading||sourceGemini)?{fallback:true as const}:{})});
     return { result, generatedAt: new Date().toISOString(), modelLabel: model.label, billing: "tracegrid-axiomforge" as const };
   }catch(error){
     // With both providers unavailable, intake keeps its quoted local reading. Timeouts and invalid responses keep their own handling.
-    if(qolabaReading&&!signal.aborted&&teableUnavailable(error)){const status=error instanceof Anthropic.APIError?error.status??503:503;throw new IntelligenceError(status===401||status===403?'TraceGrid intelligence rejected its credential. No generation was started.':'TraceGrid intelligence models are currently unavailable. Please try again shortly.',status);}
+    if((qolabaReading||sourceGemini)&&!signal.aborted&&teableUnavailable(error)){const status=error instanceof Anthropic.APIError?error.status??503:503;throw new IntelligenceError(status===401||status===403?'TraceGrid intelligence rejected its credential. No generation was started.':'TraceGrid intelligence models are currently unavailable. Please try again shortly.',status);}
     throw error;
   }
 }
