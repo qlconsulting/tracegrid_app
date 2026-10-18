@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getConfig, request } from "./request";
 import { createPreviewSessionToken, findPreviewAdministrator, readPreviewSessionToken, PREVIEW_SESSION_COOKIE, PREVIEW_SESSION_EMBEDDED_COOKIE, PREVIEW_SESSION_MAX_AGE } from "./tracegrid/preview-session";
+import { developmentSignInAllowed } from "./tracegrid/development-sign-in";
 import { DIRECTORY_ACCESS_DENIED, findEnabledListedUser, sessionMatchesListedUser } from "./tracegrid/runtime/listed-user";
 
 import { WORKSPACE_SESSION_COOKIE, WORKSPACE_SESSION_EMBEDDED_COOKIE, newWorkspaceSessionNonce, workspaceSessionKey } from './tracegrid/workspace-session';
@@ -57,6 +58,10 @@ export async function verifyCode(
   code: string,
   embedded = false
 ): Promise<{ success: true } | { success: false; error: string }> {
+  if (!developmentSignInAllowed(email)) {
+    await destroySession();
+    return { success: false, error: DIRECTORY_ACCESS_DENIED };
+  }
   try {
     const data = await authPost<{ token: string; user: { id: string; email: string } }>(
       "/auth/verify-code",
@@ -164,6 +169,8 @@ async function listedSession(token: string, reported?: { id: string; email: stri
   const user = validated.user;
   if (!user?.email || !user.id) return null;
   const sessionEmail = user.email.trim().toLowerCase();
+  if (!developmentSignInAllowed(sessionEmail)) return null;
+  if (reported && !developmentSignInAllowed(reported.email)) return null;
   const signedEmail = typeof payload?.email === "string" ? payload.email.trim().toLowerCase() : "";
   if (signedEmail && signedEmail !== sessionEmail) return null;
   if (reported && reported.id !== user.id && reported.email.trim().toLowerCase() !== sessionEmail) return null;
@@ -217,6 +224,7 @@ export async function verifyJWT(token: string): Promise<Record<string, unknown> 
 // Explicitly requested developer entry, guarded server-side by next dev mode.
 export async function startDeveloperPreviewSession(embedded = false): Promise<void> {
   const user = await findPreviewAdministrator();
+  if (!developmentSignInAllowed(user.email)) throw new Error(DIRECTORY_ACCESS_DENIED);
   const token = await createPreviewSessionToken(user);
   const cookieStore = await cookies();
   await beginWorkspaceSession(cookieStore, embedded, true);
@@ -245,6 +253,10 @@ export async function getSession(): Promise<AuthUser | null> {
     const previewToken = cookieStore.get(cookieName)?.value;
     const previewUser = await readPreviewSessionToken(previewToken);
     if (!previewUser || !previewToken) continue;
+    if (!developmentSignInAllowed(previewUser.email)) {
+      await destroySession();
+      return null;
+    }
     try {
       const listed = await findEnabledListedUser(previewUser.email);
       if (!listed || listed.id !== previewUser.id) {

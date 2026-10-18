@@ -7,21 +7,33 @@ import { NextRequest, NextResponse } from 'next/server';
 import { MISSION_RUNNER_PATH } from '../lib/tracegrid/conductor/runner-auth';
 import { TEABLE_BUDGET_PATH } from '../lib/tracegrid/intelligence/teable-budget-auth';
 import { REPORT_DELIVERY_PATH } from '../lib/tracegrid/report-delivery/runner-auth';
+import { DEVELOPMENT_SIGN_IN_EMAIL, developmentSignInAllowed } from '../lib/tracegrid/development-sign-in';
 
 type Proxy = (request: NextRequest) => Promise<Response>;
 
-/** Runs the actual proxy with no session, so only its path rules decide the result. */
-function loadProxy(): Proxy {
+/** Runs the actual proxy. Session options are unset unless a test is checking an authenticated request. */
+function loadProxy(options?: { sessionEmail?: string; previewEmail?: string }): Proxy {
   const exports: { proxy?: Proxy } = {};
   const compiled = ts.transpileModule(readFileSync('proxy.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const modules: Record<string, unknown> = {
     'next/server': { NextResponse },
-    './lib/auth': { verifyJWT: async () => null, validateSessionToken: async () => { throw new Error('no session'); } },
+    './lib/auth': {
+      verifyJWT: async () => options?.sessionEmail ? { email: options.sessionEmail, sub: 'recPreviewAdmin12345' } : null,
+      validateSessionToken: async () => { throw new Error('no session'); },
+    },
     './lib/public-url': { publicUrl: (request: NextRequest, path: string) => new URL(path, request.url) },
     './lib/tracegrid/mcp-oauth-providers': { mcpOAuthSignInReturn: (path: string) => path },
     './lib/tracegrid/api-response': { SESSION_REQUIRED_MESSAGE: 'Sign in again.' },
-    './lib/tracegrid/preview-session': { PREVIEW_SESSION_COOKIE: 'preview', PREVIEW_SESSION_EMBEDDED_COOKIE: 'preview_embedded', readPreviewSessionToken: async () => null },
-    './lib/tracegrid/runtime/listed-user': { findEnabledListedUser: async () => null, sessionMatchesListedUser: () => false },
+    './lib/tracegrid/development-sign-in': { developmentSignInAllowed },
+    './lib/tracegrid/preview-session': {
+      PREVIEW_SESSION_COOKIE: 'preview',
+      PREVIEW_SESSION_EMBEDDED_COOKIE: 'preview_embedded',
+      readPreviewSessionToken: async () => options?.previewEmail ? { id: 'recPreviewAdmin12345', email: options.previewEmail, profile: { name: 'Quintin', provider: 'developer-preview' } } : null,
+    },
+    './lib/tracegrid/runtime/listed-user': {
+      findEnabledListedUser: async (email: string) => email.trim().toLowerCase() === 'quintin@tracegrid.ai' ? { id: 'recPreviewAdmin12345', email: 'quintin@tracegrid.ai', role: 'Administrator' } : null,
+      sessionMatchesListedUser: (id: string, email: string, listed: { id: string; email: string } | null) => Boolean(listed && listed.id === id && email.trim().toLowerCase() === listed.email),
+    },
     './lib/tracegrid/conductor/runner-auth': { MISSION_RUNNER_PATH },
     './lib/tracegrid/intelligence/teable-budget-auth': { TEABLE_BUDGET_PATH },
     './lib/tracegrid/report-delivery/runner-auth': { REPORT_DELIVERY_PATH },
@@ -58,6 +70,20 @@ test('static files still load and pages still redirect to sign-in', async () => 
   const page = await proxy(new NextRequest('https://tracegrid.example/dashboard'));
   assert.equal(page.status, 307);
   assert.equal(new URL(page.headers.get('location')!).pathname, '/login');
+});
+
+test('an existing session or developer preview is accepted only for the temporary allowlist', async () => {
+  const allowed = loadProxy({ sessionEmail: DEVELOPMENT_SIGN_IN_EMAIL });
+  assert.equal(passes(await allowed(new NextRequest('https://tracegrid.example/dashboard', { headers: { cookie: 'app_session=token' } }))), true);
+  for (const email of ['quintin@tracegrid.com', 'quintin@qlconsulting.com', 'quintin@leveragelab.ai', 'casey@example.com']) {
+    const refused = loadProxy({ sessionEmail: email });
+    const response = await refused(new NextRequest('https://tracegrid.example/dashboard', { headers: { cookie: 'app_session=token' } }));
+    assert.equal(response.status, 307, email);
+  }
+  const preview = loadProxy({ previewEmail: DEVELOPMENT_SIGN_IN_EMAIL });
+  assert.equal(passes(await preview(new NextRequest('https://tracegrid.example/dashboard', { headers: { cookie: 'preview=token' } }))), true);
+  const otherPreview = loadProxy({ previewEmail: 'quintin@qlconsulting.com' });
+  assert.equal((await otherPreview(new NextRequest('https://tracegrid.example/dashboard', { headers: { cookie: 'preview=token' } }))).status, 307);
 });
 
 test('anyone can reach document verification, and only at its exact paths', async () => {

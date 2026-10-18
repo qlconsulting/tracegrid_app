@@ -35,10 +35,11 @@ test('Google hints the entered customer email without granting it access', () =>
   assert.equal(output.searchParams.get('prompt'), 'select_account');
 });
 
-test('a verified listed customer completes Google and popup sign-in', async () => {
+test('a verified listed customer cannot complete Google sign-in during temporary development governance', async () => {
   const current = session({ ...administrator, subject: 'recListedCustomer', email: 'casey@example.com', role: 'user' }, 'casey@example.com');
-  assert.deepEqual(await checkOAuthAccount(current.dependencies), { success: true });
-  assert.equal(current.cleared, 0);
+  const result = await checkOAuthAccount(current.dependencies);
+  assert.deepEqual(result, { success: false, code: 'oauth_account_mismatch', error: OAUTH_ERROR_MESSAGES.oauth_account_mismatch });
+  assert.equal(current.cleared, 1);
 });
 
 test('an unchosen administrator record cannot complete sign-in', async () => {

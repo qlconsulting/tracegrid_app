@@ -5,6 +5,7 @@ import { publicUrl } from "./lib/public-url";
 import { mcpOAuthSignInReturn } from './lib/tracegrid/mcp-oauth-providers';
 import { SESSION_REQUIRED_MESSAGE } from './lib/tracegrid/api-response';
 import { PREVIEW_SESSION_COOKIE, PREVIEW_SESSION_EMBEDDED_COOKIE, readPreviewSessionToken } from "./lib/tracegrid/preview-session";
+import { developmentSignInAllowed } from "./lib/tracegrid/development-sign-in";
 import { findEnabledListedUser, sessionMatchesListedUser } from "./lib/tracegrid/runtime/listed-user";
 import { MISSION_RUNNER_PATH } from "./lib/tracegrid/conductor/runner-auth";
 import { TEABLE_BUDGET_PATH } from "./lib/tracegrid/intelligence/teable-budget-auth";
@@ -69,8 +70,10 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  if (await readPreviewSessionToken(request.cookies.get(PREVIEW_SESSION_COOKIE)?.value)
-    || await readPreviewSessionToken(request.cookies.get(PREVIEW_SESSION_EMBEDDED_COOKIE)?.value)) {
+  const previewUser = await readPreviewSessionToken(request.cookies.get(PREVIEW_SESSION_COOKIE)?.value)
+    ?? await readPreviewSessionToken(request.cookies.get(PREVIEW_SESSION_EMBEDDED_COOKIE)?.value);
+  if (previewUser) {
+    if (!developmentSignInAllowed(previewUser.email)) return redirectToLogin(request);
     return NextResponse.next();
   }
 
@@ -91,7 +94,7 @@ export async function proxy(request: NextRequest) {
       return redirectToLogin(request);
     }
   }
-  if (!email || !id) return redirectToLogin(request);
+  if (!email || !id || !developmentSignInAllowed(email)) return redirectToLogin(request);
   try {
     const listed = await findEnabledListedUser(email);
     if (!sessionMatchesListedUser(id, email, listed)) return redirectToLogin(request);

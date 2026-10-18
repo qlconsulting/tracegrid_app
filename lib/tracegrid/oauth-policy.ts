@@ -1,4 +1,5 @@
 import { AUTHORIZED_EMAIL, chosenAdministratorEmail } from './access-policy';
+import { developmentSignInAllowed } from './development-sign-in';
 import type { Identity } from './runtime/contracts';
 
 export const OAUTH_ERROR_MESSAGES = {
@@ -31,7 +32,7 @@ export async function checkOAuthAccount(dependencies: {
   let code: OAuthErrorCode = 'oauth_session_invalid';
   try {
     const actor = await dependencies.authenticate();
-    if ((actor?.role === 'user' && actor.email.trim()) || (actor?.role === 'administrator' && chosenAdministratorEmail(actor.email))) return { success: true };
+    if (actor && developmentSignInAllowed(actor.email) && ((actor.role === 'user' && actor.email.trim()) || (actor.role === 'administrator' && chosenAdministratorEmail(actor.email)))) return { success: true };
     const user = await dependencies.readUser();
     if (user) code = user.email.trim().toLowerCase() === AUTHORIZED_EMAIL ? 'oauth_access_denied' : 'oauth_account_mismatch';
   } catch { code = 'oauth_session_invalid'; }

@@ -13,6 +13,7 @@ import {
 import { getConfig, request as apiRequest } from "@/lib/request";
 import { googleAccountHint } from "@/lib/tracegrid/oauth-policy";
 import { confirmOAuthAccount } from "@/lib/tracegrid/oauth-account";
+import { developmentSignInAllowed } from "@/lib/tracegrid/development-sign-in";
 
 const PROVIDERS = new Set(
   (process.env.NEXT_PUBLIC_AUTH_PROVIDERS ?? "")
@@ -37,6 +38,7 @@ export async function developerPreviewSignInAction(_from?: string, embedded = fa
 export async function sendCodeAction(email: string): Promise<{ error?: string }> {
   const disabled = ensureProvider("email-otp");
   if (disabled) return { error: disabled };
+  if (!developmentSignInAllowed(email)) return { error: DIRECTORY_ACCESS_DENIED };
   try {
     const listed = await findEnabledListedUser(email);
     if (!listed) return { error: DIRECTORY_ACCESS_DENIED };
@@ -55,6 +57,7 @@ export async function verifyCodeAction(
 ): Promise<{ error?: string }> {
   const disabled = ensureProvider("email-otp");
   if (disabled) return { error: disabled };
+  if (!developmentSignInAllowed(email)) return { error: DIRECTORY_ACCESS_DENIED };
   if (!/^\d{6}$/.test(code)) return { error: "Enter the six-digit verification code." };
   let listed;
   try { listed = await findEnabledListedUser(email); }
