@@ -50,5 +50,10 @@ The **GRIDLOCK router rewrite to resolve through the new GRIDLOCK tables** (Capa
 - GRIDLOCK table-resolution rewrite: **Cursor** (handoff task 3).
 - Feature harness + wiring Social Research / Writing Studio / IDA / Entity Research onto it + Axiom Forge tailoring: **Claude**, once sequencing (Q1) and Q2–Q4 are settled.
 
-## Status of in-progress code
-- A paused `social-research/expert.ts` (per-agent tailoring of the pre-designated a9/a10/a12) was drafted this session and then **removed**, because the dynamic-dispatch model supersedes pre-designation. The tailoring approach (an `analystAgentState`-style per-run state → `runOrganicAxiom` with a deterministic local fallback) is captured here and will be re-created inside the shared harness against the GRIDLOCK-identified agents.
+## Progress
+- **Phase 1 — Axiom Forge tailoring — DONE.** All four features are now Axiom-Forge-tailored:
+  - Information Domain Analysis & Entity Research — already tailored (`analyst/*/expert.ts`).
+  - Social Research — `lib/tracegrid/analyst/social-research/expert.ts` tailors each activated analytic agent (a9/a10/a12) per run via `runOrganicAxiom` with a deterministic local fallback; wired in `analysts.ts`. Keeps the Grok feature model. Commit `1df720e`.
+  - Writing Studio — `vendor/writing-studio/lib/expert.ts` tailors the writing agent per request; wired in `managed-ai.ts` (frames the governing instruction). Keeps the Claude routing. Commit `870b3b4`.
+  - Tests added for both; no lock fingerprint touched (verified against specialization/report-standard locks).
+- **Phase 2 — GRIDLOCK dynamic identification — PENDING** Cursor's GRIDLOCK table-resolution (handoff task 3) and the open questions above. Here GRIDLOCK identifies WHICH agents/tools each feature needs (replacing pre-designation) and the Conductor dispatches them; the Phase 1 tailoring then applies to the GRIDLOCK-identified agents instead of the current fixed sets. GRIDLOCK stays a router, never tailored.
