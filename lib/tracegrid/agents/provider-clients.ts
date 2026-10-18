@@ -74,15 +74,59 @@ async function googleClient(signal?: AbortSignal): Promise<{ client: Anthropic; 
   };
 }
 
-async function xaiClient(signal?: AbortSignal): Promise<{ client: Anthropic; model: string }> {
+export type XaiLiveSearchOptions = {
+  /** Search mode. Defaults to env XAI_LIVE_SEARCH_MODE, else 'on' (live X is on by default for every Grok surface). */
+  mode?: 'off' | 'auto' | 'on';
+  /** Only consider posts from these X handles (no '@'); mutually exclusive with excludedHandles — included wins. Max 20. */
+  includedHandles?: readonly string[];
+  /** Ignore posts from these X handles (no '@'); applied only when includedHandles is empty. Max 20. */
+  excludedHandles?: readonly string[];
+  /** Restrict to posts on/after this date (YYYY-MM-DD). */
+  fromDate?: string;
+  /** Restrict to posts before this date (YYYY-MM-DD). */
+  toDate?: string;
+};
+
+const X_HANDLE = /^[A-Za-z0-9_]{1,15}$/;
+const X_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const LIVE_SEARCH_MODES = ['off', 'auto', 'on'] as const;
+
+/**
+ * xAI Live Search parameters that make a Grok chat-completions call pull live posts directly from X (owner policy
+ * 2026-10-18). Encoded on every xAI reasoning call — the six Grok surfaces (agents a3/a4/a5; features entity-search,
+ * social-research, grid-news) and any X intake input routed to Grok — so Grok answers from current X content, not
+ * parametric memory. `sources` is X only. Live X is ON by default; set XAI_LIVE_SEARCH_MODE=off|auto to change the
+ * global default without a code change. included/excluded handles are mutually exclusive (included wins); handles and
+ * dates are validated and any malformed value is dropped so a bad input can never silently widen or break the request.
+ */
+export function xaiLiveSearchParameters(options: XaiLiveSearchOptions = {}): Record<string, unknown> {
+  const envMode = process.env.XAI_LIVE_SEARCH_MODE?.trim() as (typeof LIVE_SEARCH_MODES)[number] | undefined;
+  const mode = options.mode ?? (envMode && LIVE_SEARCH_MODES.includes(envMode) ? envMode : 'on');
+  const x: Record<string, unknown> = { type: 'x' };
+  const included = (options.includedHandles ?? []).filter(handle => X_HANDLE.test(handle)).slice(0, 20);
+  const excluded = (options.excludedHandles ?? []).filter(handle => X_HANDLE.test(handle)).slice(0, 20);
+  if (included.length) x.included_x_handles = included;
+  else if (excluded.length) x.excluded_x_handles = excluded;
+  const params: Record<string, unknown> = { mode, return_citations: true, sources: [x] };
+  if (options.fromDate && X_DATE.test(options.fromDate)) params.from_date = options.fromDate;
+  if (options.toDate && X_DATE.test(options.toDate)) params.to_date = options.toDate;
+  const max = Number(process.env.XAI_LIVE_SEARCH_MAX);
+  if (Number.isInteger(max) && max > 0 && max <= 50) params.max_search_results = max;
+  return params;
+}
+
+async function xaiClient(signal?: AbortSignal, search?: XaiLiveSearchOptions): Promise<{ client: Anthropic; model: string }> {
   const key = requireKey('XAI_API_KEY', 'xai');
   const model = configuredModel('XAI_MODEL', 'grok-4', MODEL_NAME);
+  const searchParameters = xaiLiveSearchParameters(search);
   return {
     model,
     client: translatedClient(async params => {
       const body = bodyFrom({ ...params, model });
       const payload = toOpenAIChatRequest(body, model);
-      const json = await postJson('xai', 'agent-reasoning', XAI_CHAT_URL, { Authorization: `Bearer ${key}` }, payload, signal);
+      // Live Search is injected ONLY here on the xAI path — never in the shared translator, which keeps provider
+      // tools off (built_in_tools: 'none') for the other OpenAI-compatible backends. This is how Grok pulls live X.
+      const json = await postJson('xai', 'agent-reasoning', XAI_CHAT_URL, { Authorization: `Bearer ${key}` }, { ...payload, search_parameters: searchParameters }, signal);
       return fromOpenAIChatResponse(json, model) as Anthropic.Message;
     }),
   };
@@ -107,9 +151,9 @@ async function teableProxyClient(teableModel?: string): Promise<{ client: Anthro
  * every surface speaks the same Anthropic Messages shape. A missing key for the chosen provider sends nothing and
  * never silently switches provider here; feature-level Teable backup is an explicit, logged decision in feature-model.ts.
  */
-export async function providerReasoningClient(brain: AgentBrain, signal?: AbortSignal, teableModel?: string): Promise<{ client: Anthropic; model: string }> {
+export async function providerReasoningClient(brain: AgentBrain, signal?: AbortSignal, teableModel?: string, xaiSearch?: XaiLiveSearchOptions): Promise<{ client: Anthropic; model: string }> {
   if (brain === 'google') return googleClient(signal);
-  if (brain === 'xai') return xaiClient(signal);
+  if (brain === 'xai') return xaiClient(signal, xaiSearch);
   if (brain === 'anthropic') return anthropicClient();
   return teableProxyClient(teableModel);
 }
