@@ -158,7 +158,10 @@ export async function providerReasoningClient(brain: AgentBrain, signal?: AbortS
   return teableProxyClient(teableModel);
 }
 
-/** The agent's encoded brain. A missing key sends nothing and does not fall back to another provider. */
-export async function agentReasoningClient(agentId: string, signal?: AbortSignal, teableModel?: string): Promise<{ client: Anthropic; model: string }> {
-  return providerReasoningClient(agentBrain(agentId), signal, teableModel);
+/**
+ * The agent's encoded brain. A missing key sends nothing and does not fall back to another provider. `xaiSearch` scopes
+ * the Grok Live Search for this run (date window + X handles); it is ignored for non-xai brains.
+ */
+export async function agentReasoningClient(agentId: string, signal?: AbortSignal, teableModel?: string, xaiSearch?: XaiLiveSearchOptions): Promise<{ client: Anthropic; model: string }> {
+  return providerReasoningClient(agentBrain(agentId), signal, teableModel, xaiSearch);
 }

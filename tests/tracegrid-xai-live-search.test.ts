@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { providerReasoningClient, xaiLiveSearchParameters } from '../lib/tracegrid/agents/provider-clients';
+import { agentReasoningClient, providerReasoningClient, xaiLiveSearchParameters } from '../lib/tracegrid/agents/provider-clients';
+import { missionXaiLiveSearch } from '../lib/tracegrid/conductor/live-search-scope';
 
 // Owner policy (2026-10-18): every Grok (xAI) surface pulls live posts directly from X via chat-completions Live Search.
 // These tests pin the encoded search_parameters and prove the xAI client actually sends them on the wire.
@@ -89,4 +90,58 @@ test('the xAI reasoning client actually sends search_parameters (sources: X) on 
   assert.ok(search, 'search_parameters must be present on the xAI request');
   assert.equal(search.mode, 'on');
   assert.deepEqual(search.sources, [{ type: 'x' }], 'the request pulls live data from X');
+});
+
+// Per-run scoping: a mission's date window + X handle targets narrow the Grok Live Search for that run.
+
+test('missionXaiLiveSearch: date window maps to from_date and an inclusive (end+1) to_date', () => {
+  assert.deepEqual(missionXaiLiveSearch({ start: '2026-09-28', end: '2026-09-30' }), { fromDate: '2026-09-28', toDate: '2026-10-01' });
+  // month/year rollover is UTC-safe
+  assert.equal(missionXaiLiveSearch({ end: '2026-01-31' }).toDate, '2026-02-01');
+  assert.equal(missionXaiLiveSearch({ end: '2026-12-31' }).toDate, '2027-01-01');
+  // only the date part of an ISO datetime is used
+  assert.equal(missionXaiLiveSearch({ start: '2026-09-28T12:00:00Z' }).fromDate, '2026-09-28');
+});
+
+test('missionXaiLiveSearch: X handle targets come only from social-url entries on x.com / twitter.com', () => {
+  const options = missionXaiLiveSearch({
+    targets: [
+      { kind: 'social-url', value: 'https://x.com/SpaceX' },
+      { kind: 'social-url', value: 'https://twitter.com/NASA' },
+      { kind: 'social-url', value: 'https://facebook.com/Meta' }, // not X -> ignored
+      { kind: 'url', value: 'https://x.com/Ignored' },            // wrong kind -> ignored
+      { kind: 'social-url', value: 'https://x.com/home' },        // reserved segment -> ignored
+      { kind: 'social-url', value: 'https://x.com/SpaceX' },      // duplicate -> de-duped
+    ],
+  });
+  assert.deepEqual(options.includedHandles, ['SpaceX', 'NASA']);
+});
+
+test('missionXaiLiveSearch: an empty or scopeless mission yields no narrowing (broad live X)', () => {
+  assert.deepEqual(missionXaiLiveSearch(), {});
+  assert.deepEqual(missionXaiLiveSearch({ start: '', end: '', targets: [] }), {});
+});
+
+test('agentReasoningClient threads per-run scope into the xAI request (a4 is Grok)', async () => {
+  const prevKey = process.env.XAI_API_KEY;
+  const original = globalThis.fetch;
+  process.env.XAI_API_KEY = 'test-xai-key';
+  let sentBody: Record<string, unknown> | null = null;
+  try {
+    const { client, model } = await agentReasoningClient('a4', undefined, undefined, { includedHandles: ['SpaceX'], fromDate: '2026-09-01', toDate: '2026-10-01' });
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = input instanceof Request ? input : new Request(input, init);
+      sentBody = JSON.parse(await request.text());
+      return Response.json({ choices: [{ finish_reason: 'stop', message: { content: 'ok' } }], usage: { prompt_tokens: 1, completion_tokens: 1 } });
+    }) as typeof fetch;
+    await client.messages.create({ model, max_tokens: 16, messages: [{ role: 'user', content: 'scan X' }] });
+  } finally {
+    globalThis.fetch = original;
+    if (prevKey === undefined) delete process.env.XAI_API_KEY; else process.env.XAI_API_KEY = prevKey;
+  }
+  const search = (sentBody as Record<string, unknown>).search_parameters as Record<string, unknown>;
+  const source = (search.sources as Array<Record<string, unknown>>)[0];
+  assert.deepEqual(source.included_x_handles, ['SpaceX'], 'mission X handles scope the live pull');
+  assert.equal(search.from_date, '2026-09-01');
+  assert.equal(search.to_date, '2026-10-01');
 });

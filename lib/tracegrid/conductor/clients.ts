@@ -20,6 +20,7 @@ import { zodToJsonSchema } from 'zod-to-json-schema';
 import { getCreditModel } from '../ai';
 import { agentBrain, agentManifestDirective } from '../agents/governance';
 import { agentReasoningClient } from '../agents/provider-clients';
+import { missionXaiLiveSearch } from './live-search-scope';
 import { RuntimeFailure } from '../runtime/contracts';
 import { LEARNING_DEFERRAL } from '../runtime/learning';
 import { sanitize } from '../runtime/sanitize';
@@ -108,7 +109,9 @@ export const conductorClients:ConductorClients={
     if(!context.review.reviewedAt&&!learningDeferred)throw new RuntimeFailure('learning_unavailable','The cognitive stage requires its mandatory learning review.',409);
     if(!context.configuration.runArtifacts)throw new RuntimeFailure('permission_denied','The selected agent has no applied per-run AxiomForge definition.',403);
     const teableModel=agentBrain(context.agent.id)==='teable'?(await getCreditModel()).model:undefined;context.signal.throwIfAborted();
-    const reasoning=await agentReasoningClient(context.agent.id,context.signal,teableModel);context.signal.throwIfAborted();
+    // Per-run Grok Live Search scope: narrow this xAI agent's live-X pull to the mission's date window and X handle targets.
+    const xaiSearch=agentBrain(context.agent.id)==='xai'?missionXaiLiveSearch(context.input.missionRequest.searchScope):undefined;
+    const reasoning=await agentReasoningClient(context.agent.id,context.signal,teableModel,xaiSearch);context.signal.throwIfAborted();
     const client=reasoning.client;const model=reasoning.model;
     const mediaContext=await missionMediaContext({phase,missionText:context.input.missionRequest.text,objective:context.input.missionRequest.objective,task:context.agent.task,payload});
     const sourceReferenceContext=await missionSourceReference({phase,missionText:context.input.missionRequest.text,objective:context.input.missionRequest.objective,task:context.agent.task,sourceScope:context.input.missionRequest.searchScope});
