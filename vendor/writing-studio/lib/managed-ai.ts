@@ -77,13 +77,20 @@ export async function requestManagedIntelligence(input: {
     content: message.content.slice(0, 2_000),
   })).filter((message) => message.content.trim());
 
+  // Axiom Forge tailors the writing agent for this request (owner direction 2026-10-18); the tailored specification frames
+  // the governing instruction. The model routing (Claude first, Teable fallback) below is unchanged.
+  const writingSystem = await import("@/vendor/writing-studio/lib/expert").then(async (module) => {
+    const tailored = await module.prepareWritingAgent({ system, prompt: input.prompt, task: input.selection?.task });
+    return module.tailoredWritingSystem(tailored, system);
+  }).catch(() => system);
+
   // Owner model policy (2026-10-18): Writing Studio reasons on Claude, with a logged Teable fallback. Try the feature's
   // primary provider (anthropic) first; on any failure fall through to the existing Teable managed-model loop below.
   try {
     const { providerReasoningClient } = await import("@/lib/tracegrid/agents/provider-clients");
     const { client, model } = await providerReasoningClient("anthropic");
     const msg = await client.messages.create({
-      model, max_tokens: input.maxTokens ?? 1800, system,
+      model, max_tokens: input.maxTokens ?? 1800, system: writingSystem,
       messages: [...history, { role: "user", content: input.images?.length ? [{ type: "text", text: input.prompt }, ...input.images.map(image => ({ type: "image" as const, source: { type: "base64" as const, media_type: image.mediaType, data: image.data } }))] : input.prompt }],
     });
     const text = (msg.content || []).map(b => (b.type === "text" && typeof (b as { text?: unknown }).text === "string" ? (b as { text: string }).text : "")).join("\n").trim();
@@ -103,7 +110,7 @@ export async function requestManagedIntelligence(input: {
         body: JSON.stringify({
           model: models[index],
           max_tokens: input.maxTokens ?? 1800,
-          system,
+          system: writingSystem,
           messages: [...history, { role: "user", content: input.images?.length ? [{ type: "text", text: input.prompt }, ...input.images.map(image => ({ type: "image", source: { type: "base64", media_type: image.mediaType, data: image.data } }))] : input.prompt }],
         }),
         cache: "no-store",
