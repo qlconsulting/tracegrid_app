@@ -72,12 +72,29 @@ export async function requestManagedIntelligence(input: {
   const personalized = await import("@/vendor/writing-studio/lib/client-profile-context").then(module => module.applyClientProfile(input.system)).catch(() => input.system);
   const system = await import("@/vendor/writing-studio/lib/ai-governance").then(module => module.applyAiGovernance(personalized)).catch(() => personalized);
   if (typeof system !== "string" || !system.trim()) throw new Error("Invalid governing instruction size.");
-  const { baseUrl, apiKey } = getConnection();
-  const models = selectModels(await getCatalog(), input.selection);
   const history = (input.history || []).slice(-8).map((message) => ({
     role: message.role === "assistant" ? "assistant" as const : "user" as const,
     content: message.content.slice(0, 2_000),
   })).filter((message) => message.content.trim());
+
+  // Owner model policy (2026-10-18): Writing Studio reasons on Claude, with a logged Teable fallback. Try the feature's
+  // primary provider (anthropic) first; on any failure fall through to the existing Teable managed-model loop below.
+  try {
+    const { providerReasoningClient } = await import("@/lib/tracegrid/agents/provider-clients");
+    const { client, model } = await providerReasoningClient("anthropic");
+    const msg = await client.messages.create({
+      model, max_tokens: input.maxTokens ?? 1800, system,
+      messages: [...history, { role: "user", content: input.images?.length ? [{ type: "text", text: input.prompt }, ...input.images.map(image => ({ type: "image" as const, source: { type: "base64" as const, media_type: image.mediaType, data: image.data } }))] : input.prompt }],
+    });
+    const text = (msg.content || []).map(b => (b.type === "text" && typeof (b as { text?: unknown }).text === "string" ? (b as { text: string }).text : "")).join("\n").trim();
+    if (text) {
+      await import("@/vendor/writing-studio/lib/client-profile-context").then(module => module.observeProfileOutput(input.system, text)).catch(() => undefined);
+      return text;
+    }
+  } catch { /* fall through to the Teable managed-model fallback */ }
+
+  const { baseUrl, apiKey } = getConnection();
+  const models = selectModels(await getCatalog(), input.selection);
   for (let index = 0; index < models.length; index++) {
     try {
       const response = await fetch(`${baseUrl}/v1/messages`, {

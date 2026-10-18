@@ -48,3 +48,24 @@ export async function gridNews() {
     unavailable, referenceUnavailable: references.status === 'rejected', checkedAt: new Date().toISOString(),
   };
 }
+
+/**
+ * Owner model policy (2026-10-18): the Grid news feed is summarized by Grok, with a logged Teable fallback.
+ * Produces one concise, neutral headline-level summary of the supplied news titles — a quick orientation for the
+ * analyst, never evidence. Returns plain text; on provider failure the feature model falls back to the Teable proxy,
+ * and if both are unavailable it returns an empty string so the feed still renders.
+ */
+export async function summarizeGridNews(articles: readonly GridArticle[], signal?: AbortSignal): Promise<string> {
+  const titles = articles.slice(0, 40).map(a => `- ${a.title} (${a.outlet})`).join('\n');
+  if (!titles.trim()) return '';
+  const { withFeatureModel } = await import('../feature-model');
+  const system = 'You summarize a public news feed for an intelligence analyst. Write 3-5 neutral sentences naming the dominant themes across these headlines. This is orientation only, never a finding or evidence. Do not infer intent, attribution, or coordination. Plain text, no markdown.';
+  try {
+    return await withFeatureModel('grid-news', async ({ client, model }) => {
+      const msg = await client.messages.create({ model, max_tokens: 500, system, messages: [{ role: 'user', content: `Headlines:\n${titles}` }] });
+      return (msg.content || []).map(b => (b.type === 'text' && typeof (b as { text?: unknown }).text === 'string' ? (b as { text: string }).text : '')).join('\n').trim();
+    }, { signal });
+  } catch {
+    return '';
+  }
+}
