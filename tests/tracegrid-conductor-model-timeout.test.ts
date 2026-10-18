@@ -40,7 +40,7 @@ test('the shared model client gives a call 100 seconds instead of cutting it off
 
 test('every Conductor model-call limit stays 10 seconds inside its unchanged 110-second command deadline',()=>{
  const read=(path:string)=>readFileSync(path,'utf8'),interactive=read('lib/tracegrid/conductor/interactive.ts');
- assert.match(read('lib/tracegrid/conductor/clients.ts'),/intelligenceClient\(process\.env\.TEABLE_AI_API_BASE_URL,process\.env\.TEABLE_AI_API_KEY,100000\)/);
+ assert.match(read('lib/tracegrid/agents/provider-clients.ts'),/intelligenceClient\(process\.env\.TEABLE_AI_API_BASE_URL,process\.env\.TEABLE_AI_API_KEY,100000\)/);
  assert.match(interactive,/if\(remaining\(\)<10000\)throw[\s\S]{0,300}return AbortSignal\.timeout\(Math\.min\(100000,remaining\(\)-8000\)\);/);
  assert.match(interactive,/clients\.generate\('plan-review',[\s\S]*signal:AbortSignal\.timeout\(100000\)\}\)\);/);
  assert.doesNotMatch(interactive,/AbortSignal\.timeout\((Math\.min\()?60000/);

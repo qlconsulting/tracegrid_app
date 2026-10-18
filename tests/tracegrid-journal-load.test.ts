@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { TRACEGRID_BASE_ID } from '../lib/tracegrid/access-policy';
-import type { NocodebackendClient } from '../lib/tracegrid/runtime/nocodebackend';
-import { createNocodebackendJournal } from '../lib/tracegrid/runtime/nocodebackend-journal';
+import type { JournalClient } from '../lib/tracegrid/runtime/journal-db';
+import { createRuntimeJournal } from '../lib/tracegrid/runtime/journal-store';
 import { journalFields } from '../lib/tracegrid/runtime/journal-records';
 
 const head = `SELECT "State", "Revision" FROM "${TRACEGRID_BASE_ID}"."tblxoLPeQMQt0CYUwoF" WHERE "Commit_Key" LIKE 'runtime:%' ORDER BY "Revision" DESC LIMIT 25`;
@@ -29,12 +29,12 @@ function journalStorage(partsMissing = false) {
       return { ok: true as const, rows: partsMissing ? [commit(revision, 0)] : [commit(revision, 0), commit(revision, 1)] };
     },
   };
-  return { client: client as unknown as NocodebackendClient, peak: () => peak, reads };
+  return { client: client as unknown as JournalClient, peak: () => peak, reads };
 }
 
-test('a journal query keeps at most six NoCodeBackend reads in flight', async () => {
+test('a journal query keeps at most six journal reads in flight', async () => {
   const storage = journalStorage();
-  const { rows } = await createNocodebackendJournal(storage.client).query(head);
+  const { rows } = await createRuntimeJournal(storage.client).query(head);
   assert.equal(rows.length, 25);
   assert.equal(rows[0]?.State, '{"r":25}');
   assert.ok(storage.peak() <= 6, `peak ${storage.peak()}`);
@@ -42,7 +42,7 @@ test('a journal query keeps at most six NoCodeBackend reads in flight', async ()
 
 test('a saved commit is read once, so a repeat query reads only the head list', async () => {
   const storage = journalStorage();
-  const journal = createNocodebackendJournal(storage.client);
+  const journal = createRuntimeJournal(storage.client);
   await journal.query(head);
   const first = storage.reads.length;
   assert.equal(first, 26);
@@ -67,15 +67,15 @@ function uniqueRowStorage() {
       return { ok: true as const, rows: matched.slice(0, read.limit ?? 100) };
     },
   };
-  return client as unknown as NocodebackendClient;
+  return client as unknown as JournalClient;
 }
 
 test('an interrupted save never lends its pieces to a later save of the same revision', async () => {
   const client = uniqueRowStorage();
   const fields = (state: string) => ({ [journalFields.key]: 'runtime:7', [journalFields.revision]: 7, [journalFields.operation]: 'save', [journalFields.state]: state, [journalFields.entity]: 'runtime:7' });
-  const interrupted = { ...client, insert: async (table: string, record: Record<string, unknown>) => record.part_index === 0 ? { ok: false as const, reason: 'rejected' as const } : client.insert(table, record) } as unknown as NocodebackendClient;
-  await assert.rejects(createNocodebackendJournal(interrupted).create(fields('a'.repeat(240 * 3))), /rejected the request/);
-  const journal = createNocodebackendJournal(client);
+  const interrupted = { ...client, insert: async (table: string, record: Record<string, unknown>) => record.part_index === 0 ? { ok: false as const, reason: 'rejected' as const } : client.insert(table, record) } as unknown as JournalClient;
+  await assert.rejects(createRuntimeJournal(interrupted).create(fields('a'.repeat(240 * 3))), /rejected the request/);
+  const journal = createRuntimeJournal(client);
   const saved = 'b'.repeat(240 * 3);
   await journal.create(fields(saved));
   assert.equal((await journal.query(head)).rows[0]?.State, saved);
@@ -93,11 +93,11 @@ test('a commit writes its pieces at most six at a time and its head row only aft
     if (record.part_index === 0) assert.equal(landed.length, 20, 'every piece lands before the head row');
     else landed.push(record.record_key);
     return storage.insert(table, record);
-  } } as unknown as NocodebackendClient;
+  } } as unknown as JournalClient;
   const saved = 'c'.repeat(240 * 21);
-  await createNocodebackendJournal(timed).create({ [journalFields.key]: 'runtime:9', [journalFields.revision]: 9, [journalFields.operation]: 'save', [journalFields.state]: saved, [journalFields.entity]: 'runtime:9' });
+  await createRuntimeJournal(timed).create({ [journalFields.key]: 'runtime:9', [journalFields.revision]: 9, [journalFields.operation]: 'save', [journalFields.state]: saved, [journalFields.entity]: 'runtime:9' });
   assert.ok(peak > 1 && peak <= 6, `peak ${peak}`);
-  assert.equal((await createNocodebackendJournal(storage).query(head)).rows[0]?.State, saved);
+  assert.equal((await createRuntimeJournal(storage).query(head)).rows[0]?.State, saved);
 });
 
 test('a refused piece stops the commit before its head row is written', async () => {
@@ -107,15 +107,15 @@ test('a refused piece stops the commit before its head row is written', async ()
     if (record.part_index === 3) return { ok: false as const, reason: 'rejected' as const };
     if (record.part_index === 0) headRows.push(record.record_key);
     return storage.insert(table, record);
-  } } as unknown as NocodebackendClient;
-  await assert.rejects(createNocodebackendJournal(refusing).create({ [journalFields.key]: 'runtime:10', [journalFields.revision]: 10, [journalFields.operation]: 'save', [journalFields.state]: 'd'.repeat(240 * 8), [journalFields.entity]: 'runtime:10' }), /rejected the request/);
+  } } as unknown as JournalClient;
+  await assert.rejects(createRuntimeJournal(refusing).create({ [journalFields.key]: 'runtime:10', [journalFields.revision]: 10, [journalFields.operation]: 'save', [journalFields.state]: 'd'.repeat(240 * 8), [journalFields.entity]: 'runtime:10' }), /rejected the request/);
   assert.deepEqual(headRows, []);
-  assert.deepEqual((await createNocodebackendJournal(storage).query(head)).rows, []);
+  assert.deepEqual((await createRuntimeJournal(storage).query(head)).rows, []);
 });
 
 test('an incomplete commit is never kept, so the next query checks it again', async () => {
   const storage = journalStorage(true);
-  const journal = createNocodebackendJournal(storage.client);
+  const journal = createRuntimeJournal(storage.client);
   await assert.rejects(journal.query(head), /missing or duplicate parts/);
   const partReads = storage.reads.filter(filters => filters.group_key).length;
   await assert.rejects(journal.query(head), /missing or duplicate parts/);
@@ -129,12 +129,12 @@ test('a large commit sends its pieces in bulk batches and writes its head row la
     calls.push(records.length);
     for (const record of records) { assert.notEqual(record.part_index, 0); await storage.insert(table, record); }
     return true;
-  } } as unknown as NocodebackendClient;
+  } } as unknown as JournalClient;
   const saved = 'd'.repeat(240 * 450);
-  await createNocodebackendJournal(batched).create({ [journalFields.key]: 'runtime:11', [journalFields.revision]: 11, [journalFields.operation]: 'save', [journalFields.state]: saved, [journalFields.entity]: 'runtime:11' });
+  await createRuntimeJournal(batched).create({ [journalFields.key]: 'runtime:11', [journalFields.revision]: 11, [journalFields.operation]: 'save', [journalFields.state]: saved, [journalFields.entity]: 'runtime:11' });
   assert.deepEqual(calls, [100, 100, 100, 100, 49]);
   assert.ok(calls.every(size => size <= 100));
-  assert.equal((await createNocodebackendJournal(storage).query(head)).rows[0]?.State, saved);
+  assert.equal((await createRuntimeJournal(storage).query(head)).rows[0]?.State, saved);
 });
 
 test('an unconfirmed batch is sent again row by row, and rows that already landed count as saved', async () => {
@@ -142,8 +142,8 @@ test('an unconfirmed batch is sent again row by row, and rows that already lande
   const partial = { ...storage, async insertMany(table: string, records: Record<string, unknown>[]) {
     for (const record of records.slice(0, 3)) await storage.insert(table, record);
     return false;
-  } } as unknown as NocodebackendClient;
+  } } as unknown as JournalClient;
   const saved = 'e'.repeat(240 * 30);
-  await createNocodebackendJournal(partial).create({ [journalFields.key]: 'runtime:12', [journalFields.revision]: 12, [journalFields.operation]: 'save', [journalFields.state]: saved, [journalFields.entity]: 'runtime:12' });
-  assert.equal((await createNocodebackendJournal(storage).query(head)).rows[0]?.State, saved);
+  await createRuntimeJournal(partial).create({ [journalFields.key]: 'runtime:12', [journalFields.revision]: 12, [journalFields.operation]: 'save', [journalFields.state]: saved, [journalFields.entity]: 'runtime:12' });
+  assert.equal((await createRuntimeJournal(storage).query(head)).rows[0]?.State, saved);
 });

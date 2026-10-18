@@ -1,5 +1,6 @@
 import type { Identity } from '../runtime/contracts';
 import type { RuntimeState, Completion } from '../runtime/persistence-types';
+import { accelerateDashboard } from '../geo/clickhouse-sidecar';
 import { currentDashboardRun, dashboardNeedsCompletions, dashboardSnapshot, emptyDashboard } from './projection';
 const headers={'Cache-Control':'private, no-store','Vary':'Cookie, Authorization'};
 const requestedRevision=(value:string|null)=>{const match=/^"(\d{1,7})"$/.exec(value??'');if(!match)return null;const revision=Number(match[1]);return Number.isSafeInteger(revision)?revision:null;};
@@ -16,9 +17,13 @@ export function createDashboardHandler(dependencies:{authenticate:(request:Reque
    const responseHeaders=revision===undefined?headers:{...headers,ETag:`"${revision}"`};
    // The browser paints this finished snapshot. Tool calls stay on the server.
    const paint=(snapshot:ReturnType<typeof emptyDashboard>)=>revision===undefined?snapshot:{...snapshot,revision};
-   if(!currentDashboardRun(state,actor))return Response.json(paint(emptyDashboard()),{headers:responseHeaders});
+   const accelerated=async(snapshot:ReturnType<typeof emptyDashboard>)=>{
+    try{return await accelerateDashboard(snapshot,{administrator:actor.role==='administrator'});}
+    catch{return snapshot;}
+   };
+   if(!currentDashboardRun(state,actor))return Response.json(paint(await accelerated(emptyDashboard())),{headers:responseHeaders});
    const completions=dashboardNeedsCompletions(state,actor)?await dependencies.completions():[];
-   return Response.json(paint(dashboardSnapshot(state,actor,completions)),{headers:responseHeaders});
+   return Response.json(paint(await accelerated(dashboardSnapshot(state,actor,completions))),{headers:responseHeaders});
   }catch{return Response.json({error:'Current mission data is unavailable. Refresh to check the saved state.'},{status:503,headers});}
  };
 }

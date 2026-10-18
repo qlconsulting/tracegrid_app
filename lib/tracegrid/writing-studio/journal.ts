@@ -1,8 +1,7 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
 import { gzipSync, gunzipSync } from 'node:zlib';
-import { createNocodebackendClient, nocodebackendConfiguration, type NocodebackendClient, type NocodebackendRow } from '@/lib/tracegrid/runtime/nocodebackend';
-import { NCB_JOURNAL_UNAVAILABLE } from '@/lib/tracegrid/runtime/nocodebackend-journal';
+import { JOURNAL_UNAVAILABLE, journalClient, type JournalClient, type JournalRow } from '@/lib/tracegrid/runtime/journal-db';
 import { TRACEGRID_APP_ID } from '@/lib/tracegrid/access-policy';
 
 const TABLE = 'runtime_journal';
@@ -16,7 +15,7 @@ export const studioRecordOperation = (key: string) => hash(key);
 export class StudioStorageConflict extends Error {
   constructor() { super('This saved item changed in another request. Your current edits are preserved.'); }
 }
-function unavailable(): never { throw new Error(NCB_JOURNAL_UNAVAILABLE); }
+function unavailable(): never { throw new Error(JOURNAL_UNAVAILABLE); }
 function invalid(): never { throw new Error('The saved document is incomplete. Previously saved data was not read or deleted.'); }
 async function bounded<T, R>(items: T[], run: (item: T) => Promise<R>): Promise<R[]> {
   const results: R[] = [];
@@ -26,7 +25,7 @@ async function bounded<T, R>(items: T[], run: (item: T) => Promise<R>): Promise<
 export type StudioEntry<T> = { key: string; revision: number; savedAt: string; value: T };
 
 /** Separate owner-scoped records in the existing journal. This never creates a table or touches mission heads. */
-export function createStudioJournal(client: NocodebackendClient, owner: string) {
+export function createStudioJournal(client: JournalClient, owner: string) {
   if (!/^[a-f0-9]{64}$/.test(owner)) throw new Error('Document access unavailable.');
   function kind(collection: string) {
     if (!COLLECTIONS.has(collection)) throw new Error('Document storage group unavailable.');
@@ -39,7 +38,7 @@ export function createStudioJournal(client: NocodebackendClient, owner: string) 
     if (result.rows.some(row => row.entity_key !== owner || Object.entries(filters).some(([key, value]) => String(row[key]) !== value))) invalid();
     return result.rows;
   }
-  async function open<T>(head: NocodebackendRow, collection: string): Promise<StudioEntry<T>> {
+  async function open<T>(head: JournalRow, collection: string): Promise<StudioEntry<T>> {
     const count = Number(head.part_count);
     if (head.record_kind !== kind(collection) || head.entity_key !== owner || head.part_index !== 0 || !Number.isSafeInteger(count) || count < 1 || count > 125000) invalid();
     const pieces = count === 1 ? [head] : (await bounded(Array.from({ length: Math.ceil(count / PAGE) }, (_, index) => index + 1), page => rows({ group_key: String(head.group_key) }, { limit: PAGE, page, sort: 'part_index', order: 'asc' }))).flat();
@@ -125,7 +124,7 @@ export function createStudioJournal(client: NocodebackendClient, owner: string) 
 export async function studioJournal() {
   const { requireAuth } = await import('./auth');
   const user = await requireAuth();
-  const config = nocodebackendConfiguration();
-  if (!config) unavailable();
-  return createStudioJournal(createNocodebackendClient(config), studioOwnerKey(user.id));
+  const client = journalClient();
+  if (!client) unavailable();
+  return createStudioJournal(client, studioOwnerKey(user.id));
 }

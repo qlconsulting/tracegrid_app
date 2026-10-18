@@ -8,7 +8,7 @@ import type { ResearchDepth, ResearchPlatform } from './contract';
  * Worker secret LOCALTRY_RESEARCH_API_KEY; it travels only in the Authorization header, never in a URL, a message or
  * the browser. A research job is created once and then read until its brief is ready: a second POST would be a second
  * job and a second charge to the LocalTry workspace's AI provider, so a submission is never repeated by this code.
- * Every request is recorded in NoCodeBackend api_jobs before it is sent. Job reads go to the fixed origin by job ID;
+ * Every request is recorded in Trace Grid DB api_jobs before it is sent. Job reads go to the fixed origin by job ID;
  * the pollUrl a response names is not followed.
  */
 

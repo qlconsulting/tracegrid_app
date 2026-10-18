@@ -1,3 +1,4 @@
+import { accelerateRegistry } from '@/lib/tracegrid/geo/clickhouse-sidecar';
 import { administrativeView } from '@/lib/tracegrid/runtime/customer-view';
 import { requireAdministrator } from '@/lib/tracegrid/runtime/engine';
 import { withIdentityScope } from "@/lib/tracegrid/runtime/identity-scope";
@@ -21,7 +22,9 @@ async function get(request: Request) {
     const full = await runtimeReadiness();
     const readiness = administrator ? full : { ready: full.ready, canConfigure: false, canExecute: full.canExecute, dependencies: full.ready ? [] : [{ id: 'availability', status: 'Unavailable', message: 'The saved mission workspace is temporarily unavailable. Your records are retained.' }] };
     if (new URL(request.url).searchParams.get("view") !== "registry") return Response.json(readiness, { headers: { 'Cache-Control': 'private, no-store' } });
-    return Response.json(sanitizeRuntimeResponse({ registry: await runtimeService.registry(request), readiness }), { headers: { 'Cache-Control': 'private, no-store' } });
+    const saved = await runtimeService.registry(request);
+    const registry = await accelerateRegistry(saved, { customer: !administrator });
+    return Response.json(sanitizeRuntimeResponse({ registry, readiness }), { headers: { 'Cache-Control': 'private, no-store' } });
   }
   catch (error) { return failure(error); }
 }

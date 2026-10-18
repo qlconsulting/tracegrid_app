@@ -4,11 +4,11 @@ import { getConfig } from '@/lib/request';
 import { createDispatchCoordinator } from '../runtime/dispatch-coordination';
 import { takeTeableSlot } from '../runtime/teable-budget';
 import type { Connection, DispatchContext, ToolDefinition } from '../runtime/contracts';
-import type { NocodebackendClient } from '../runtime/nocodebackend';
+import type { JournalClient } from '../runtime/journal-db';
 import { frameworkSchema, type FrameworkPage } from './framework-catalog';
 
 /** Every page has its own confirmed pre-dispatch receipt, actual HTTP outcome and confirmed finalization. */
-export function createFrameworkPageReader(client: NocodebackendClient, owner: string, session: string, options: {
+export function createFrameworkPageReader(client: JournalClient, owner: string, session: string, options: {
   fetch?: typeof fetch; credentials?: () => { baseUrl: string; token: string } | Promise<{ baseUrl: string; token: string }>; slot?: typeof takeTeableSlot;
 } = {}): FrameworkPage {
   let blocked = false;
@@ -19,7 +19,7 @@ export function createFrameworkPageReader(client: NocodebackendClient, owner: st
     if (blocked) throw new Error('Framework audit finalization needs administrator review.');
     await slot();
     const writes: { table: string; method: string; ok: boolean }[] = [];
-    const checked: NocodebackendClient = {
+    const checked: JournalClient = {
       ...client,
       async create(table, value) { const result = await client.create(table, value); writes.push({ table, method: 'create', ok: result.ok && Number.isSafeInteger(result.id) && Number(result.id) > 0 }); return result; },
       async update(table, id, value) { const ok = await client.update(table, id, value); writes.push({ table, method: 'update', ok }); return ok; },

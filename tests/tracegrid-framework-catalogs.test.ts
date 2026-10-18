@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { loadFrameworkDictionary, frameworkSchema, type FrameworkRow, type FrameworkPage } from '../lib/tracegrid/intelligence/framework-catalog';
 import { createFrameworkSessionStore } from '../lib/tracegrid/intelligence/framework-session';
 import { createFrameworkPageReader } from '../lib/tracegrid/intelligence/framework-transport';
-import { createNocodebackendClient, type NocodebackendClient, type NocodebackendRow } from '../lib/tracegrid/runtime/nocodebackend';
+import type { JournalClient, JournalRow } from '../lib/tracegrid/runtime/journal-db';
 import { CLOSED_FRAMEWORK_TABLES } from '../lib/tracegrid/intelligence/framework-policy';
 import { createLearningRecord } from '../lib/tracegrid/runtime/native-data';
 import { stageOperationalContradiction, pendingContradictions, resetContradictionsForTests } from '../lib/tracegrid/intelligence/contradictions';
@@ -23,13 +23,11 @@ function fixture() {
 const empty: FrameworkDictionary = { revision: 'framework-reference-v1', fetchedAt: '2026-01-01T00:00:00Z', baselines: [], records: [], awaitingActivation: ['DISARM Red', 'DISARM Blue', 'ATT&CK Enterprise'] };
 
 function memoryClient() {
-  const data = new Map<string, NocodebackendRow[]>(), events: string[] = [];
+  const data = new Map<string, JournalRow[]>(), events: string[] = [];
   let serial = 0;
   const fail = { create: '', update: '', bulk: false };
   const list = (table: string) => { if (!data.has(table)) data.set(table, []); return data.get(table)!; };
-  const base = createNocodebackendClient({ instance: 'test', dataUrl: 'https://example.invalid', secret: 'test-only' }, { fetch: async () => { throw new Error('Unstubbed request'); } });
-  const client: NocodebackendClient = {
-    ...base,
+  const client: JournalClient = {
     async create(table, body) { events.push(`create:${table}`); if (fail.create === table) return { ok: false, reason: 'rejected' }; const id = ++serial; list(table).push({ ...body, id }); return { ok: true, id }; },
     async insert(table, body) { events.push(`insert:${table}`); if (body.record_key && list(table).some(row => row.record_key === body.record_key)) return { ok: false, reason: 'conflict', constraint: 'record_key' }; list(table).push({ ...body, id: ++serial }); return { ok: true }; },
     async insertMany(table, body) { events.push(`bulk:${table}`); for (const item of body) list(table).push({ ...item, id: ++serial }); return !fail.bulk; },

@@ -51,6 +51,7 @@ import { canReplan, continuableLapse, expiredExecutionLease, INTERRUPTED_EXECUTI
 import { LEGACY_STEP_NOT_STARTED, PLANNING_STEP_NOT_STARTED, recoverablePlanningDraft } from './planning-recovery';
 import { collectionSearchDecision, collectionSearchStep, NO_CREDIBLE_SOURCE, NO_FAILURE_NOTE, reportsNoCredibleSource, SEARCH_AGAIN_DIRECTIVE, SEARCH_AGAIN_LIMIT } from './search-policy';
 import { widenCollectionPlan } from './wide-net';
+import { AGENT_TOOL_CEILING, governCarriedTools } from '../agents/governance';
 import { allocateAgentTools, SPLIT_OPS_NAME, splitOpsDirective } from '../governance/split-ops';
 import { agentToolNeeds, recordedSplitOps } from './tool-needs';
 import { callableTools, coverageDrift, enforceToolCoverage, gridlockRoutedIds, proposalOnly } from './tool-coverage';
@@ -268,9 +269,10 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
           const holder=run.agents.find(agent=>agent.id===candidate.agentId);
           const reassigned=flow.plan!.tasks.map((item,index)=>index===flow.index?{...item,agentId:candidate.agentId,toolId:candidate.tool.id}:item);
           const allocation=allocateAgentTools(agentToolNeeds(candidate.agentId,reassigned,holder?.toolIds??[]));
-          if(!holder||!reassigned.every(item=>item.agentId!==candidate.agentId||allocation.toolIds.includes(item.toolId)))continue;
-          const directive=allocation.splitOps&&!holder.splitOps?splitOpsDirective(holder.name,allocation.splitOps):'';
-          const assignments=run.agents.map(agent=>agent.id===candidate.agentId?{...agent,task:directive?`${agent.task}\n${directive}`:agent.task,toolIds:allocation.toolIds,splitOps:allocation.splitOps,status:'Continuing with another accessible source route'}:agent);
+          const carried=governCarriedTools(candidate.agentId,allocation,catalog.tools);
+          if(!holder||!reassigned.every(item=>item.agentId!==candidate.agentId||carried.toolIds.includes(item.toolId)))continue;
+          const directive=carried.splitOps&&!holder.splitOps?splitOpsDirective(holder.name,carried.splitOps):'';
+          const assignments=run.agents.map(agent=>agent.id===candidate.agentId?{...agent,task:directive?`${agent.task}\n${directive}`:agent.task,toolIds:carried.toolIds,splitOps:carried.splitOps,status:'Continuing with another accessible source route'}:agent);
           // A refused reassignment tries the next tool. A storage error or timeout ends the step as interrupted, so the task is
           // not recorded as not collected; the next step runs tool exhaustion again from the last save.
           try{run=await store.conductorAssign(caller,id,record.token,assignments,gridlockRoutedIds(catalog));}catch(error){if(interrupting(error))throw error;continue;}
@@ -460,12 +462,13 @@ export function createInteractiveConductor({store,clients,adapters,credentialRea
         for(const agentId of new Set([...planned.tasks.map(task=>task.agentId),...(flow.analyticAssignment??[])])) {
           const agent=state.agents.find(item=>item.id===agentId&&item.enabled);if(!agent)throw new RuntimeFailure('permission_denied','An accepted specialist is no longer available.',409);
           const allocation=allocateAgentTools(agentToolNeeds(agentId,planned.tasks));
-          const dropped=planned.tasks.filter(task=>task.agentId===agentId&&allocation.unassigned.includes(task.toolId));
-          for(const task of dropped)if(planned.gaps.length<30)planned.gaps.push(`${agent.name} was not given ${task.toolId}: ${SPLIT_OPS_NAME} holds at most 30 required tools. This task was not run.`);
+          const carried=governCarriedTools(agentId,allocation,catalog.tools);
+          const dropped=planned.tasks.filter(task=>task.agentId===agentId&&!carried.toolIds.includes(task.toolId));
+          for(const task of dropped)if(planned.gaps.length<30)planned.gaps.push(`${agent.name} was not given ${task.toolId}: the agent ceiling is ${AGENT_TOOL_CEILING} tools, including its baseline slots. This task was not run.`);
           planned.tasks=planned.tasks.filter(task=>!dropped.includes(task));
           const tasks=planned.tasks.filter(task=>task.agentId===agentId);
-          const directive=allocation.splitOps?splitOpsDirective(agent.name,allocation.splitOps):'';if(directive)directives.push(directive);
-          run.agents.push({id:agentId,name:agent.name,task:[tasks.length?assignedCollectionTask(tasks,record.input.missionRequest.objective??record.input.missionRequest.text):agentId===EXTRACTION_AGENT_ID?'Extract requested artifacts from validated original sources.':'Analyze the validated sources for the requested mission features.',directive].filter(Boolean).join('\n'),expertise:tailorAgent(agentId,automationMissionBounds(record.input,record.mission),agentReference.find(row=>row.agentId===agentId)).expertise,toolIds:allocation.toolIds,...(allocation.splitOps?{splitOps:allocation.splitOps}:{}),status:allocation.splitOps?`Assigned after plan acceptance · ${SPLIT_OPS_NAME}`:'Assigned after plan acceptance'});
+          const directive=carried.splitOps?splitOpsDirective(agent.name,allocation.splitOps):'';if(directive)directives.push(directive);
+          run.agents.push({id:agentId,name:agent.name,task:[tasks.length?assignedCollectionTask(tasks,record.input.missionRequest.objective??record.input.missionRequest.text):agentId===EXTRACTION_AGENT_ID?'Extract requested artifacts from validated original sources.':'Analyze the validated sources for the requested mission features.',directive].filter(Boolean).join('\n'),expertise:tailorAgent(agentId,automationMissionBounds(record.input,record.mission),agentReference.find(row=>row.agentId===agentId)).expertise,toolIds:carried.toolIds,...(carried.splitOps?{splitOps:carried.splitOps}:{}),status:carried.splitOps?`Assigned after plan acceptance · ${SPLIT_OPS_NAME}`:'Assigned after plan acceptance'});
         }
         run=await store.conductorAssign(caller,id,record.token,run.agents,gridlockRoutedIds(catalog));
         // First execution step (owner approval, 2026-10-16): the entities confirmed at intake are enriched once, billed, now that the

@@ -10,7 +10,8 @@ import { callableTools, enforceToolCoverage, gridlockRoutedIds, proposalOnly, SO
 import { missionToolContainmentViolation } from '../lib/tracegrid/governance/mission-tool-containment';
 import { agentToolNeeds } from '../lib/tracegrid/conductor/tool-needs';
 import { eligibleCollectors, widenCollectionPlan } from '../lib/tracegrid/conductor/wide-net';
-import { AGENT_RUN_TOOL_LIMIT, allocateAgentTools, toolAssignmentViolation } from '../lib/tracegrid/governance/split-ops';
+import { AGENT_TOOL_CEILING } from '../lib/tracegrid/agents/governance';
+import { allocateAgentTools, toolAssignmentViolation } from '../lib/tracegrid/governance/split-ops';
 import { housekeeping, memoryToolMap, type CategoryToolRow } from '../lib/tracegrid/gridlock/binding';
 import { abstractMcpCategories, type AbstractMcpCategory } from '../lib/tracegrid/gridlock/categories';
 import { benchmarkIntake, type BenchmarkRow } from '../lib/tracegrid/gridlock/evaluation';
@@ -194,10 +195,10 @@ function checkPlan(mission: number, planned: MissionPlan, covered: MissionPlan, 
     const relevantServers = new Set(relevant.map(tool => serverOf(tool.id)));
     const requiredServers = new Set(relevant.filter(tool => requiredCategory(tool.category)).map(tool => serverOf(tool.id)));
     const required = plannedTools.length + [...requiredServers].filter(server => !plannedServers.has(server)).length;
-    const split = required > AGENT_RUN_TOOL_LIMIT;
+    const split = false;
     if (entry.required !== required) fail('required = the proposal\'s tools + one per other server in a resolved category');
-    if (entry.splitOps !== split) fail('split ops starts exactly when more than 15 are required');
-    if (tools.length > (split ? 2 * AGENT_RUN_TOOL_LIMIT : AGENT_RUN_TOOL_LIMIT)) fail('no agent holds more than 15 tools outside split ops, or more than 30 in it');
+    if (entry.splitOps !== false) fail('coverage stops at 10 and does not open split ops');
+    if (tools.length > AGENT_TOOL_CEILING) fail('no agent holds more than 10 tools');
     const added = tools.filter(id => !plannedTools.includes(id));
     for (const id of added) {
       const tool = catalog.tools.find(item => item.id === id);
@@ -205,22 +206,15 @@ function checkPlan(mission: number, planned: MissionPlan, covered: MissionPlan, 
       else if (tool.category === undefined || !routingIds.has(id)) fail('coverage adds only tools GRIDLOCK routed for this mission');
       else if (refusedByContainment(tool)) fail('coverage never adds a tool mission tool containment refuses');
     }
-    if (!split) {
-      for (const server of requiredServers) if (!exercised.has(server)) fail('every required server runs when 15 or fewer are required');
-      const left = [...relevantServers].filter(server => !exercised.has(server));
-      if (left.length && tools.length !== AGENT_RUN_TOOL_LIMIT) fail('a relevant server is left out only when the agent already holds 15');
-      if (left.some(server => !entry.deferred.some(id => serverOf(id) === server))) fail('every relevant server left out is reported');
-      if (tools.length !== Math.min(AGENT_RUN_TOOL_LIMIT, plannedTools.length + relevant.filter(tool => !plannedTools.includes(tool.id)).length)) fail('the agent holds 15 tools, or every relevant tool');
-    } else {
-      if (tools.length !== Math.min(required, 2 * AGENT_RUN_TOOL_LIMIT)) fail('split ops holds the required tools up to 30');
-      if (added.some(id => !requiredServers.has(serverOf(id))) || new Set(added.map(serverOf)).size !== added.length) fail('split ops adds one tool on each required server and nothing else');
-      const beyond = [...requiredServers].filter(server => !exercised.has(server));
-      if (beyond.length !== entry.unassigned.length || beyond.some(server => !entry.unassigned.some(id => serverOf(id) === server))) fail('required servers beyond 30 are reported');
-      if ([...relevantServers].filter(server => !requiredServers.has(server) && !exercised.has(server)).some(server => !entry.deferred.some(id => serverOf(id) === server))) fail('under split ops every relevant server that is not required is reported');
-      add(totals, 'splitAgents');
-      if (tools.length === 2 * AGENT_RUN_TOOL_LIMIT) add(totals, 'cappedAt30');
-      add(totals, 'unassignedServers', entry.unassigned.length);
-    }
+    if (required <= AGENT_TOOL_CEILING) for (const server of requiredServers) if (!exercised.has(server)) fail('every required server runs when 10 or fewer are required');
+    const left = [...relevantServers].filter(server => !exercised.has(server));
+    if (left.length && tools.length !== AGENT_TOOL_CEILING) fail('a relevant server is left out only when the agent already holds 10');
+    if (left.some(server => !entry.deferred.some(id => serverOf(id) === server) && !entry.unassigned.some(id => serverOf(id) === server))) fail('every relevant server left out is reported');
+    if (tools.length !== Math.min(AGENT_TOOL_CEILING, plannedTools.length + relevant.filter(tool => !plannedTools.includes(tool.id)).length)) fail('the agent holds 10 tools, or every relevant tool');
+    const beyond = [...requiredServers].filter(server => !exercised.has(server));
+    if (beyond.length !== entry.unassigned.length || beyond.some(server => !entry.unassigned.some(id => serverOf(id) === server))) fail('required servers beyond 10 are reported');
+    if (tools.length === AGENT_TOOL_CEILING) add(totals, 'cappedAt10');
+    add(totals, 'unassignedServers', entry.unassigned.length);
     const others = collection.filter(tool => !plannedTools.includes(tool.id));
     if (others.filter(tool => !refusedByContainment(tool) && tool.category === undefined && tool.effect !== 'read').map(tool => tool.id).join() !== entry.approval.join()) fail('every unrouted tool that is not read-only is reported for approval');
     if (others.filter(tool => !refusedByContainment(tool) && tool.category === undefined && tool.effect === 'read').map(tool => tool.id).join() !== entry.unrouted.join()) fail('every unrouted read-only tool is reported and not added');
@@ -248,7 +242,7 @@ function checkPlan(mission: number, planned: MissionPlan, covered: MissionPlan, 
     }
     const line = covered.gaps.find(gap => gap.startsWith(`${TOOL_COVERAGE_NAME} · Agent ${agentId} runs `));
     if (!line) fail('the owner sees a coverage line for every tasked agent');
-    else if (split !== line.includes('so it runs in TraceGrid split ops') || Boolean(entry.unassigned.length) !== line.includes('Required but beyond the 30 tools') || Boolean(entry.deferred.length) !== line.includes('Not run because') || Boolean(entry.approval.length) !== line.includes('Not routed by GRIDLOCK and not read-only') || Boolean(entry.unrouted.length) !== line.includes('Not routed by GRIDLOCK for this run, so not added') || Boolean(entry.refused.length) !== line.includes('Refused by TraceGrid mission tool containment')) fail('the coverage line states split ops, overflow, deferred servers and approval-only tools exactly when they apply');
+    else if (split !== line.includes('so it runs in TraceGrid split ops') || Boolean(entry.unassigned.length) !== line.includes('Required but beyond the 10 tools') || Boolean(entry.deferred.length) !== line.includes('Not run because') || Boolean(entry.approval.length) !== line.includes('Not routed by GRIDLOCK and not read-only') || Boolean(entry.unrouted.length) !== line.includes('Not routed by GRIDLOCK for this run, so not added') || Boolean(entry.refused.length) !== line.includes('Refused by TraceGrid mission tool containment')) fail('the coverage line states overflow, deferred servers and approval-only tools exactly when they apply');
     add(totals, 'taskedAgents'); add(totals, `tools:${bucket(tools.length)}`); add(totals, 'toolsAssigned', tools.length); add(totals, 'coverageTasks', own.filter(task => task.coverage).length);
     add(totals, 'relevantServers', relevantServers.size); add(totals, 'exercisedServers', [...relevantServers].filter(server => exercised.has(server)).length); add(totals, 'deferredServers', entry.deferred.length); add(totals, 'approvalTools', entry.approval.length);
     if (!split && [...requiredServers].every(server => exercised.has(server))) add(totals, 'allRequiredServersRan');
@@ -322,7 +316,8 @@ test(`GRIDLOCK still meets its recorded standard, and tool coverage holds every 
   console.log(JSON.stringify(report, null, 2));
   assert.deepEqual(Object.fromEntries(violations), {}, 'no mission broke a coverage or split ops invariant');
   assert.ok((totals.plans ?? 0) >= RUNS * 0.9, 'nearly every mission produced a plan');
-  assert.ok((totals.splitAgents ?? 0) > 0 && (totals.cappedAt30 ?? 0) > 0 && (totals.deferredServers ?? 0) > 0, 'the run reached split ops, the 30-tool cap, and the 15-tool limit');
+  assert.equal(totals.splitAgents ?? 0, 0, 'coverage does not open split ops');
+  assert.ok((totals.cappedAt10 ?? 0) > 0 && (totals.deferredServers ?? 0) > 0, 'the run reached the 10-tool ceiling');
   assert.ok((totals.approvalFreeNonRead ?? 0) > 0, 'the run exercised routed tools that are not read-only');
   assert.equal(totals.approvalPrompts ?? 0, 0, 'in a GRIDLOCK-routed run nothing waits for the owner\'s approval');
   assert.ok((totals.sourceTasks ?? 0) > 0 && (totals.inputsCollected ?? 0) > 0, 'the run exercised Source Scope coverage');

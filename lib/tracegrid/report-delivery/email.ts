@@ -10,7 +10,7 @@ import { HEADER_IMAGE_ID, attachmentName, failedReportEmail, issuedReportEmail, 
  * Sends TraceGrid reports by email with Cloudflare Email Service (owner request, 2026-10-15): through the Worker's
  * EMAIL send binding where it is bound, otherwise the REST API with CLOUDFLARE_ACCOUNT_ID and
  * CLOUDFLARE_EMAIL_SENDING_TOKEN (a token with Email Sending: Edit). Messages come from support@tracegrid.ai, so
- * tracegrid.ai must be onboarded in Email Service. Every message is recorded in NoCodeBackend api_jobs before it is
+ * tracegrid.ai must be onboarded in Email Service. Every message is recorded in Trace Grid DB api_jobs before it is
  * sent; a message that cannot be recorded is not sent. Each recipient gets a message of their own, so no recipient sees
  * another's address.
  */

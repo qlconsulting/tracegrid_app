@@ -8,7 +8,7 @@ import { cancelDelivery, DeliveryContinues, driveDelivery, dueDeliveries, LEASE_
 import { deliveryStore, type DeliveryState } from '../lib/tracegrid/report-delivery/store';
 import { createStudioJournal } from '../lib/tracegrid/writing-studio/journal';
 import { RuntimeFailure } from '../lib/tracegrid/runtime/contracts';
-import type { NocodebackendClient, NocodebackendRow } from '../lib/tracegrid/runtime/nocodebackend';
+import type { JournalClient, JournalRow } from '../lib/tracegrid/runtime/journal-db';
 
 /* Email delivery of TraceGrid reports (owner request, 2026-10-15). */
 
@@ -152,7 +152,7 @@ test('Cloudflare Email Service by REST: the token only in its header, one recipi
 
 /** NoCodeBackend's runtime journal in memory, with its unique record keys; `refuse` turns away writes of one record kind. */
 function journal(controls: { refuse?: Set<string> } = {}) {
-  const data: NocodebackendRow[] = [];
+  const data: JournalRow[] = [];
   const client = {
     instance: 'test',
     async readRows(_table: string, filters: Record<string, string>, options: { limit?: number; page?: number; sort?: string; order?: string }) {
@@ -164,10 +164,10 @@ function journal(controls: { refuse?: Set<string> } = {}) {
     async insert(_table: string, row: Record<string, unknown>) {
       if (controls.refuse?.has(String(row.record_kind))) return { ok: false, reason: 'unavailable' };
       if (data.some(item => item.record_key === row.record_key)) return { ok: false, reason: 'conflict', constraint: 'record_key' };
-      data.push({ ...row, id: data.length + 1 } as NocodebackendRow);
+      data.push({ ...row, id: data.length + 1 } as JournalRow);
       return { ok: true };
     },
-  } as unknown as NocodebackendClient;
+  } as unknown as JournalClient;
   return deliveryStore(createStudioJournal(client, 'd'.repeat(64)));
 }
 const OWNER = { id: 'recOwner1', email: 'analyst@example.org' };

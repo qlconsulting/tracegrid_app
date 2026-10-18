@@ -55,7 +55,6 @@
     "test:gridlock-gateway": "node --conditions=react-server --import tsx --test tests/tracegrid-gridlock-gateway.test.ts tests/tracegrid-gridlock-planner.test.ts tests/tracegrid-tool-coverage.test.ts tests/tracegrid-gridlock-execution.test.ts tests/tracegrid-gridlock-semantic.test.ts tests/tracegrid-gridlock-migration.test.ts tests/tracegrid-gridlock-integrity.test.ts tests/tracegrid-native-fact-check.test.ts tests/tracegrid-wide-net.test.ts tests/tracegrid-weg-baseline.test.ts tests/tracegrid-doctrinal-references.test.ts tests/tracegrid-source-scope.test.ts",
     "gridlock:simulate": "node --conditions=react-server --import tsx scripts/gridlock-simulate.ts",
     "gridlock:evaluate": "node --conditions=react-server --import tsx scripts/gridlock-evaluate.ts",
-    "ncb:verify": "node --conditions=react-server --import tsx scripts/ncb-verify-coordination.ts",
     "gridlock:calibrate": "node --conditions=react-server --import tsx scripts/gridlock-calibrate.ts",
     "gridlock:real-words": "node --conditions=react-server --import tsx scripts/gridlock-real-words.ts",
     "gridlock:model": "node scripts/gridlock-model.mjs",

@@ -18,7 +18,7 @@ export function pendingDeadLetters(): readonly DeadLetter[] {
   return [...telemetry];
 }
 
-/** A journal insert NoCodeBackend rejected as unavailable is replayed with the same record key for a short window, then dropped. */
+/** A journal insert the database rejected as unavailable is replayed with the same record key for a short window, then dropped. */
 export function stageTelemetryDeadLetter(input: { recordKey: string; tenantId: string; operation: string; record: object }) {
   const id = `telemetry\0${input.tenantId}\0${input.recordKey}`;
   const now = new Date().toISOString();

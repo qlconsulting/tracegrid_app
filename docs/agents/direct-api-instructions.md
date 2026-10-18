@@ -1267,6 +1267,8 @@ Account, zone, and billing routes stay off a normal mission.
 
 The repo does not assign ClickHouse. Do not guess a collector. This section is the HTTP interface and the Cloud REST API. It is not the SQL manual.
 
+The application client is `lib/tracegrid/runtime/clickhouse.ts`. It sends one read to the Cloud Query API at `CLICKHOUSE_QUERY_URL` (`https://queries.clickhouse.cloud/service/{serviceId}/run`). HTTP Basic auth uses `CLICKHOUSE_DEVELOPER_KEY_ID` and `CLICKHOUSE_DEVELOPER_KEY` when that secret is a single token, and otherwise `CLICKHOUSE_KEY_ID` and `CLICKHOUSE_KEY`. A missing URL or key sends nothing. It is not the journal. Native SQL on port 8443 still needs a SQL user; the developer key is not one.
+
 ### HTTP interface
 
 `clickhouse-server` listens on port 8123 for HTTP. Port 8443 for HTTPS can be enabled. `GET /` with no parameters returns `200` and the string `Ok.` (`http_server_default_response`). `GET /ping` returns `Ok.` with a trailing line feed, from version 18.12.13. `GET /replicas_status` checks replica delay. `GET /play` is the web UI, not a data call.

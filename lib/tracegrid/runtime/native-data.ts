@@ -84,10 +84,10 @@ export async function createLearningRecord(tableId: string, fields: Record<strin
   if (!/^tbl[a-zA-Z0-9]+$/.test(tableId)) throw new Error('Invalid learning table');
   return nativeRequest(`/table/${tableId}/record`, { fieldKeyType: 'id', records: [{ fields }] });
 }
-/** Live task telemetry belongs in the NoCodeBackend journal. This write remains only for isolated verification rows. */
+/** Live task telemetry belongs in Trace Grid DB. This write remains only for isolated verification rows. */
 export async function createRuntimeRecord(fields: Record<string, unknown>) {
   const key = String(fields.fldR06bQwcmpKsAWp2U ?? fields.Commit_Key ?? '');
-  if (!key.startsWith('verification-')) throw new RuntimeFailure('permission_denied', 'Live telemetry stays in the NoCodeBackend journal. Teable does not accept runtime records.', 403);
+  if (!key.startsWith('verification-')) throw new RuntimeFailure('permission_denied', 'Live telemetry stays in Trace Grid DB. Teable does not accept runtime records.', 403);
   return nativeRequest(`/table/tblxoLPeQMQt0CYUwoF/record`, { fieldKeyType: "id", records: [{ fields }] });
 }
 // Used only to remove isolated verification records; production commits are append-only.

@@ -1,26 +1,25 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
 import { gzipSync, gunzipSync } from 'node:zlib';
-import type { NocodebackendClient, NocodebackendRow } from '../runtime/nocodebackend';
-import { NCB_JOURNAL_UNAVAILABLE } from '../runtime/nocodebackend-journal';
+import { JOURNAL_UNAVAILABLE, type JournalClient, type JournalRow } from '../runtime/journal-db';
 import type { FrameworkDictionary } from './framework-types';
 
 const TABLE = 'runtime_journal';
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 const unavailable = () => new Error('This session’s framework references are incomplete or still loading. An administrator can review the saved receipt.');
 /** Immutable, session-scoped snapshots survive server restarts; the unique claim prevents repeated Teable loads. */
-export function createFrameworkSessionStore(client: NocodebackendClient) {
+export function createFrameworkSessionStore(client: JournalClient) {
   async function rows(scope: string, filters: Record<string, string>, page = 1, limit = 100) {
     const result = await client.readRows(TABLE, { ...filters, entity_key: scope }, { fresh: true, limit, page, sort: 'part_index', order: 'asc' });
-    if (!result.ok) throw new Error(NCB_JOURNAL_UNAVAILABLE);
+    if (!result.ok) throw new Error(JOURNAL_UNAVAILABLE);
     if (result.rows.some(row => row.entity_key !== scope || Object.entries(filters).some(([key, value]) => String(row[key]) !== value))) throw unavailable();
     return result.rows;
   }
-  async function open(scope: string, head: NocodebackendRow): Promise<FrameworkDictionary> {
+  async function open(scope: string, head: JournalRow): Promise<FrameworkDictionary> {
     let manifest: { state: string; group: string; sha: string; parts: number };
     try { manifest = JSON.parse(String(head.state_part)); } catch { throw unavailable(); }
     if (manifest.state !== 'ready' || !/^[a-f0-9]{64}$/.test(manifest.group) || !/^[a-f0-9]{64}$/.test(manifest.sha) || !Number.isSafeInteger(manifest.parts) || manifest.parts < 1 || manifest.parts > 6000) throw unavailable();
-    const pieces: NocodebackendRow[] = [];
+    const pieces: JournalRow[] = [];
     for (let page = 1; pieces.length < manifest.parts; page++) {
       const batch = await rows(scope, { group_key: manifest.group, record_kind: 'framework-part' }, page);
       if (!batch.length || batch.length > 100) throw unavailable();

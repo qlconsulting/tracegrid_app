@@ -18,7 +18,7 @@ test('storage retry waits for Retry-After and otherwise backs off', () => {
   assert.equal(storageRetryWait(null, 1, now), 800);
   assert.equal(storageRetryWait(null, 2, now), 1600);
   assert.equal(isStorageRateLimitMessage('Teable storage rejected the request (HTTP 429).'), true);
-  assert.equal(isStorageRateLimitMessage('NoCodeBackend journal storage is not available. Previously saved data was not read or deleted.'), true);
+  assert.equal(isStorageRateLimitMessage('Journal storage is not available. Previously saved data was not read or deleted.'), true);
   assert.equal(isStorageRateLimitMessage('The runtime is unavailable.'), false);
 });
 

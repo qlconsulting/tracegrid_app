@@ -12,7 +12,7 @@ import { withConductorScope } from '../lib/tracegrid/conductor/scope';
 import { traceGridCaller } from '../lib/tracegrid/conductor/auth';
 import { teableJournal } from '../lib/tracegrid/runtime/teable-journal';
 import { administrator } from './runtime-fixtures';
-import { journalDatabase, NCB_TEST_SECRET, openedJournal, seedJournal } from './nocodebackend-fixtures';
+import { journalDatabase, openedJournal, seedJournal } from './nocodebackend-fixtures';
 import { seedCommit } from './storage-fixtures';
 import { controlledLearning } from './learning-fixtures';
 
@@ -220,7 +220,7 @@ test('completion rows saved above a revision are read with their revisions, page
   await assert.rejects(() => records.completionRows(Number.NaN), { code: 'invalid_arguments' });
 });
 
-test('the incremental completion read runs through the NoCodeBackend adapter', async () => {
+test('the incremental completion read runs through the journal', async () => {
   const database = journalDatabase();
   const { records } = openedJournal(database);
   const writer = records();
@@ -234,19 +234,19 @@ test('the incremental completion read runs through the NoCodeBackend adapter', a
   database.requests.length = 0;
   assert.deepEqual((await reader.completionRows(1)).map(row => row.revision), [4, 3]);
   assert.deepEqual((await reader.completionRows(3)).map(row => JSON.parse(row.value).invocation.id), ['inv-4']);
-  const reads = database.requests.filter(request => request.includes('/read/runtime_journal') && request.includes('operation='));
-  assert(reads.length > 0 && reads.every(request => /revision%5Bgt%5D=\d+|revision\[gt\]=\d+/.test(request)), 'each completion read asks only for rows above the revision');
+  const reads = database.requests.filter(request => request.includes('FROM runtime_journal') && request.includes('operation'));
+  assert(reads.length > 0 && reads.every(request => request.includes('revision >')), 'each completion read asks only for rows above the revision');
 });
 
 test('the production journal reads a new completion after a commit without reading the whole history again', async () => {
-  const keys = ['TEABLE_API_URL', 'TEABLE_APP_TOKEN', 'NOCODEBACKEND_API_KEY', 'NCB_SECRET_KEY', 'NCB_INSTANCE', 'NCB_DATA_API_URL'];
+  const keys = ['TEABLE_API_URL', 'TEABLE_APP_TOKEN'];
   const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
   for (const key of keys) delete process.env[key];
-  Object.assign(process.env, { TEABLE_API_URL: 'https://teable.example.invalid', TEABLE_APP_TOKEN: 'controlled-native-token', NOCODEBACKEND_API_KEY: NCB_TEST_SECRET });
+  Object.assign(process.env, { TEABLE_API_URL: 'https://teable.example.invalid', TEABLE_APP_TOKEN: 'controlled-native-token' });
   const database = journalDatabase();
   await seedJournal(database, seedCommit());
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url, init) => { if (new URL(String(url)).hostname === 'data.tracegrid.ai') return database.fetch(url, init); throw new Error(`Unexpected request to ${new URL(String(url)).hostname}`); };
+  globalThis.fetch = async (url) => { throw new Error(`Unexpected request to ${new URL(String(url)).hostname}`); };
   try {
     await withConductorScope(traceGridCaller(administrator), async () => {
       assert.deepEqual(await teableJournal.completions(), []);
@@ -255,11 +255,12 @@ test('the production journal reads a new completion after a commit without readi
       database.requests.length = 0;
       const read = await teableJournal.completions(undefined, { missionId: 'mission-1', invocationIds: ['inv-new'] });
       assert.deepEqual(read.map(item => item.invocation.id), ['inv-new']);
-      const completionReads = database.requests.filter(request => request.includes('/read/runtime_journal') && request.includes('operation='));
-      assert(completionReads.length > 0 && completionReads.every(request => /revision%5Bgt%5D=\d+|revision\[gt\]=\d+/.test(request)), 'only rows saved since the last read are fetched');
+      const completionReads = database.requests.filter(request => request.includes('FROM runtime_journal') && request.includes('operation'));
+      assert(completionReads.length > 0 && completionReads.every(request => request.includes('revision >')), 'only rows saved since the last read are fetched');
       assert.deepEqual((await teableJournal.completions('inv-new')).map(item => item.invocation.id), ['inv-new']);
     });
   } finally {
+    database.close();
     globalThis.fetch = originalFetch;
     for (const [key, value] of Object.entries(previous)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; }
   }

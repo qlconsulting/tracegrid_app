@@ -2,7 +2,7 @@ import 'server-only';
 import { createHash } from 'node:crypto';
 import { requireAuth } from './auth';
 import { studioJournal } from './journal';
-import { NCB_JOURNAL_UNAVAILABLE } from '@/lib/tracegrid/runtime/nocodebackend-journal';
+import { JOURNAL_UNAVAILABLE } from '@/lib/tracegrid/runtime/journal-db';
 import { verifyReportPdf } from '@/lib/tracegrid/report-pdf';
 import type { GovernedReportInput } from '@/vendor/writing-studio/lib/writing-report';
 
@@ -17,7 +17,7 @@ export type DocumentAsset = { filename: string; title: string; source: string; m
 export type SavedReport = { report: GovernedReportInput; assetKey: string };
 const pending = new Map<string, Promise<DocumentAssetResult>>();
 function failure(error: unknown): DocumentAssetResult {
-  return { success: false, message: error instanceof Error && error.message === NCB_JOURNAL_UNAVAILABLE ? error.message : 'The document is available, but it could not be saved to Assets. Save or export it again to retry.' };
+  return { success: false, message: error instanceof Error && error.message === JOURNAL_UNAVAILABLE ? error.message : 'The document is available, but it could not be saved to Assets. Save or export it again to retry.' };
 }
 /** One save per key at a time: a repeated save of the same content returns the save already running. */
 async function once(key: string, save: () => Promise<DocumentAssetResult>) {

@@ -25,7 +25,7 @@ import { localMissionInput, missionDateBoundary } from '../lib/tracegrid/conduct
 import { hasReviewedMissionResult } from '../lib/tracegrid/conductor/outcome';
 import type { Mission } from '../lib/tracegrid/intelligence-types';
 import { seedCommit } from './storage-fixtures';
-import { journalDatabase, NCB_TEST_SECRET, seedJournal } from './nocodebackend-fixtures';
+import { journalDatabase, seedJournal } from './nocodebackend-fixtures';
 import { configuredAxiomEndpoint,AXIOMFORGE_PUBLISHED_ORIGIN } from '../lib/tracegrid/conductor/axiom-endpoint';
 import { recoverableDefinitions } from '../lib/tracegrid/conductor/definition-recovery';
 import { finalizeMission } from '../lib/tracegrid/runtime/lifecycle';
@@ -275,16 +275,16 @@ test('per-run definitions affect task fingerprints without overwriting saved ski
 });
 
 test('native storage accepts a verified conductor scope without a browser session and isolates learning reads',async()=>{
-  // The journal is a controlled NoCodeBackend table and learning a controlled Teable base, whatever this machine's environment holds.
-  const keys=['TEABLE_API_URL','TEABLE_APP_TOKEN','NOCODEBACKEND_API_KEY','NCB_SECRET_KEY','NCB_INSTANCE','NCB_DATA_API_URL'];
+  // The journal is Trace Grid DB and learning a controlled Teable base, whatever this machine's environment holds.
+  const keys=['TEABLE_API_URL','TEABLE_APP_TOKEN'];
   const originalFetch=globalThis.fetch;const previous=Object.fromEntries(keys.map(key=>[key,process.env[key]]));let reads=0;const env=environment();const journalRows=journalDatabase();
   for(const key of keys)delete process.env[key];
-  Object.assign(process.env,{TEABLE_API_URL:'https://teable.example.invalid',TEABLE_APP_TOKEN:'controlled-native-token',NOCODEBACKEND_API_KEY:NCB_TEST_SECRET});
+  Object.assign(process.env,{TEABLE_API_URL:'https://teable.example.invalid',TEABLE_APP_TOKEN:'controlled-native-token'});
   await seedJournal(journalRows,env.db.rows[0]);
-  globalThis.fetch=async(url,init)=>{if(new URL(String(url)).hostname==='data.tracegrid.ai')return journalRows.fetch(url,init);assert.equal(init?.method,'POST');const body=JSON.parse(String(init?.body));assert.equal(typeof body.sql,'string','Read-only capabilities and learning cannot write records');reads++;return Response.json({rows:[]});};
+  globalThis.fetch=async(url,init)=>{const host=new URL(String(url)).hostname;if(host==='data.tracegrid.ai')throw new Error('NoCodeBackend must not be called');assert.equal(init?.method,'POST');const body=JSON.parse(String(init?.body));assert.equal(typeof body.sql,'string','Read-only capabilities and learning cannot write records');reads++;return Response.json({rows:[]});};
   try{
     const nativeStore=createDurableStore(teableJournal);const service=createConductorService({store:nativeStore,clients:env.clients,adapters:env.adapters});const seeded=journalRows.requests.length;
-    assert.equal((await withConductorScope(caller,()=>service.capabilities(caller))).ready,true);assert.equal(reads,0,'The journal is read from NoCodeBackend, not Teable');assert(journalRows.requests.length>seeded);assert.equal(machineCaller(),undefined);
+    assert.equal((await withConductorScope(caller,()=>service.capabilities(caller))).ready,true);assert.equal(reads,0,'The journal is read from Trace Grid DB, not Teable');assert(journalRows.requests.length>seeded);assert.equal(machineCaller(),undefined);
     await withConductorScope(caller,async()=>{
       assert.throws(()=>allowMachineLearningRead('a3'),{status:403});
       await withAgentLearningScope('a3',async()=>{assert.deepEqual(await readLearningPage('a3','success'),[]);await assert.rejects(()=>readLearningPage('a6','failure'),{status:403});});

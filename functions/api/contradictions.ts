@@ -10,7 +10,7 @@ function forbiddenWrite(value: unknown): boolean {
 
 /**
  * Edge gate for contradiction notices.
- * It does not write Teable baselines or the NoCodeBackend journal. Those credentials stay in the Cloudflare dashboard.
+ * It does not write Teable baselines or the journal. Those credentials stay in the Cloudflare dashboard.
  */
 export const onRequestPost: PagesFunction = async (context) => {
   const raw = await context.request.text();
@@ -24,7 +24,7 @@ export const onRequestPost: PagesFunction = async (context) => {
     persisted: false,
     baselinesChanged: false,
     queue: "edge",
-    detail: "The notice passed the edge check. Teable baselines and the NoCodeBackend journal were not written.",
+    detail: "The notice passed the edge check. Teable baselines and the journal were not written.",
   }, 202);
 };
 
@@ -33,5 +33,5 @@ export const onRequestGet: PagesFunction = () => json({
   runtime: "cloudflare-pages",
   persisted: false,
   baselinesChanged: false,
-  detail: "Contradiction notices are checked here and are not written to Teable or NoCodeBackend.",
+  detail: "Contradiction notices are checked here and are not written to Teable or the journal.",
 });
