@@ -12,8 +12,10 @@ This note tells Cursor (and any deployer) which provider API keys the app's mode
 | `XAI_MODEL` | Optional override for the xAI model (default `grok-4`) | Optional — set `grok-4.7` to run live-X on the newer Grok. |
 | `XAI_LIVE_SEARCH_MODE` | Global Grok Live Search mode: `on` (default), `auto`, or `off` | Optional — `off` disables live-X without a code change. |
 | `XAI_LIVE_SEARCH_MAX` | Cap on X results per Live Search call (1–50) | Optional — unset uses the provider default. |
-| `TEABLE_AI_API_KEY` | Default system AI for all other features; Mission Intake; prompt generation; **logged backup** for every non-Teable feature | Already configured |
-| Gemini / Qolaba key | Grid studio (image/video/audio); Mission Intake request review/cue preview | Already configured |
+| `GEMINI_API_KEY` | Agent brains a6/a8/a9/a12; Grid media studio; **intake SOURCE REVIEW** (direct Gemini, Teable fallback — `9febfe3`) | **Must be set** — intake source review now calls the direct Gemini API. |
+| `GEMINI_FALLBACK_FAST_MODEL` | Optional override for the Gemini model (default `gemini-3.8-flash`) | Optional |
+| `TEABLE_AI_API_KEY` | Default system AI for all other features; Mission Intake request review/cues; prompt generation; **logged backup** for every non-Teable feature | Already configured |
+| Qolaba key (`QOLABA_API_KEY`) | Mission Intake request review / cue preview (Gemini `google/gemini-2.5-flash` via Qolaba, Teable fallback) | Already configured |
 
 ## How to set them in Cloudflare (production)
 
