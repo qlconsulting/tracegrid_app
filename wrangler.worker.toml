@@ -46,3 +46,18 @@ URL = "https://tracegrid.ai"
 TRACEGRID_POLL_ACTIVE_MS = "2000"
 TRACEGRID_POLL_IDLE_MS = "5000"
 TRACEGRID_POLL_BACKOFF_MS = "15000"
+
+# Workers Logs. A deploy that omits this block turns the dashboard setting off.
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+invocation_logs = true
+persist = true
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 1
+persist = true
+
+[observability.issue_detection]
+enabled = true
