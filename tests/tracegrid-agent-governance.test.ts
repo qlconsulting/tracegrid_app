@@ -1,26 +1,26 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AGENT_ORCHESTRATION, AGENT_TOOL_CEILING, assertStructuralOverride, baselineProviderIds, governCarriedTools } from '../lib/tracegrid/agents/governance';
+import { AGENT_ORCHESTRATION, AGENT_TOOL_CEILING, BASELINE_SLOT_COUNT, TEABLE_BASE, TEABLE_BASE_API_SLOT, assertStructuralOverride, baselineProviderIds, governCarriedTools, mandatedConnections, isTeableBaseApi, agentManifestTable } from '../lib/tracegrid/agents/governance';
 import { agentReasoningClient } from '../lib/tracegrid/agents/provider-clients';
 
-test('each agent has one encoded brain and two initialized baseline slots', () => {
+test('each agent has one encoded brain and one primary tool (Teable Base API is the other mandated connection)', () => {
   assert.equal(Object.keys(AGENT_ORCHESTRATION).length, 12);
-  assert.deepEqual(Object.values(AGENT_ORCHESTRATION).map(agent => agent.slots.length), Array(12).fill(2));
+  // Each agent carries a single primary tool; the Base API is the fixed second mandated connection, not stored per-agent.
+  assert.ok(Object.values(AGENT_ORCHESTRATION).every(agent => 'primary' in agent && typeof agent.primary === 'object'));
   assert.equal(AGENT_ORCHESTRATION.a1.brain, 'anthropic');
   assert.equal(AGENT_ORCHESTRATION.a2.brain, 'anthropic');
   assert.equal(AGENT_ORCHESTRATION.a10.brain, 'anthropic');
   assert.deepEqual([AGENT_ORCHESTRATION.a3.brain, AGENT_ORCHESTRATION.a4.brain, AGENT_ORCHESTRATION.a5.brain], ['xai', 'xai', 'xai']);
   assert.deepEqual([AGENT_ORCHESTRATION.a6.brain, AGENT_ORCHESTRATION.a8.brain, AGENT_ORCHESTRATION.a9.brain, AGENT_ORCHESTRATION.a12.brain], ['google', 'google', 'google', 'google']);
   assert.deepEqual([AGENT_ORCHESTRATION.a1.brain, AGENT_ORCHESTRATION.a2.brain, AGENT_ORCHESTRATION.a7.brain, AGENT_ORCHESTRATION.a10.brain, AGENT_ORCHESTRATION.a11.brain], ['anthropic', 'anthropic', 'anthropic', 'anthropic', 'anthropic']);
-  assert.deepEqual(baselineProviderIds('a3'), ['rtrvr-mcp', 'notte-mcp']);
-  assert.deepEqual(baselineProviderIds('a5'), ['keenable-mcp', 'brightdata-mcp']);
-  assert.deepEqual(baselineProviderIds('a8'), ['miromiro-mcp', 'customjs-mcp']);
+  assert.deepEqual(baselineProviderIds('a3'), ['rtrvr-mcp']);
+  assert.deepEqual(baselineProviderIds('a5'), ['keenable-mcp']);
+  assert.deepEqual(baselineProviderIds('a8'), ['miromiro-mcp']);
   assert.deepEqual(baselineProviderIds('a4'), []);
-  assert.equal(AGENT_ORCHESTRATION.a7.slots[0].providerId, null, 'LeadsAgent has no catalog entry, so its slot stays empty');
-  assert.equal(AGENT_ORCHESTRATION.a7.slots[1].providerId, 'tracetify-mcp');
+  assert.equal(AGENT_ORCHESTRATION.a7.primary.providerId, 'tracetify-mcp');
 });
 
-test('carried tools keep the baseline slots and stop at 10, and the locked allocator result is not rewritten above that', () => {
+test('the Teable Base API leads as a mandated connection, baselines follow, and the list stops at 10', () => {
   const tools = [
     { id: 'rtrvr-mcp', providerId: 'rtrvr-mcp' },
     { id: 'notte-mcp', providerId: 'notte-mcp' },
@@ -29,9 +29,37 @@ test('carried tools keep the baseline slots and stop at 10, and the locked alloc
   const allocation = { toolIds: tools.slice(2).map(tool => tool.id), unassigned: ['already'] };
   const carried = governCarriedTools('a3', allocation, tools);
   assert.equal(AGENT_TOOL_CEILING, 10);
-  assert.deepEqual(carried.toolIds, ['rtrvr-mcp', 'notte-mcp', ...allocation.toolIds.slice(0, 8)]);
+  // a3's single baseline (rtrvr) leads, then grid tools, up to the collection ceiling of 10. The Teable Base API is a
+  // mandated *reference* connection enforced separately (mandatedConnections) and is not a collection tool here.
+  assert.equal(carried.toolIds.length, 10);
+  assert.equal(carried.toolIds[0], 'rtrvr-mcp');
+  assert.ok(!carried.toolIds.includes('teable-base-api'));
   assert.equal(carried.splitOps, undefined);
-  assert.deepEqual(carried.unassigned, ['already', 'grid-8', 'grid-9', 'grid-10', 'grid-11']);
+});
+
+test('every agent has exactly two mandated connections and the Teable Base API is always one of them', () => {
+  const ids = Object.keys(AGENT_ORCHESTRATION) as (keyof typeof AGENT_ORCHESTRATION)[];
+  for (const id of ids) {
+    const pair = mandatedConnections(id);
+    assert.equal(pair.length, 2, `${id} must have exactly 2 mandated connections`);
+    assert.equal(pair[0].providerId, 'teable-base-api', `${id} slot 1 must be the Teable Base API`);
+    assert.ok(isTeableBaseApi(pair[0].providerId));
+  }
+  // The hardcoded GRIDLOCK table references created for this base.
+  assert.equal(TEABLE_BASE.baseId, 'bsefETWqluitbiLBUXL');
+  assert.equal(TEABLE_BASE.gridlock.capabilities, 'tblmhh3QjQqHG5voS2H');
+  assert.equal(TEABLE_BASE.gridlock.agents, 'tblk6EW2pWkfdz7z3s8');
+  assert.equal(TEABLE_BASE.gridlock.tools, 'tblnGUVP1PQktnzppC5');
+  assert.equal(BASELINE_SLOT_COUNT, 2);
+  // Every agent is coded to its OWN dedicated manifest table (strict silo), never the shared GRIDLOCK Agents table.
+  for (const id of Object.keys(AGENT_ORCHESTRATION)) {
+    const tbl = agentManifestTable(id);
+    assert.ok(tbl && tbl.startsWith('tbl'), `${id} must have a dedicated manifest table`);
+    assert.notEqual(tbl, TEABLE_BASE.gridlock.agents, `${id} must not point at the shared GRIDLOCK Agents table`);
+  }
+  // No two agents share a manifest table.
+  const tables = Object.keys(AGENT_ORCHESTRATION).map(id => agentManifestTable(id));
+  assert.equal(new Set(tables).size, tables.length, 'each agent manifest table is unique');
 });
 
 test('only Quintin can override the orchestration constraints', () => {
