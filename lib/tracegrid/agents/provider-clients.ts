@@ -51,7 +51,13 @@ async function postJson(provider: string, operation: string, url: string, header
 }
 
 function translatedClient(create: (params: Anthropic.MessageCreateParams, options?: { signal?: AbortSignal }) => Promise<Anthropic.Message>): Anthropic {
-  return { messages: { create } } as unknown as Anthropic;
+  // A translated provider has no native streaming. `stream` runs the same buffered call and exposes `finalMessage()`,
+  // which is all callers (e.g. the analyst structured call) use; it keeps the one request and never splits it.
+  const stream = (params: Anthropic.MessageCreateParams, options?: { signal?: AbortSignal }) => {
+    const message = create(params, options);
+    return { finalMessage: () => message } as unknown as ReturnType<Anthropic['messages']['stream']>;
+  };
+  return { messages: { create, stream } } as unknown as Anthropic;
 }
 
 async function googleClient(signal?: AbortSignal): Promise<{ client: Anthropic; model: string }> {
@@ -88,14 +94,27 @@ async function anthropicClient(): Promise<{ client: Anthropic; model: string }> 
   return { model, client: new Anthropic({ apiKey: key, maxRetries: 0, timeout: 100_000, fetch: (input, init) => withApiCoordination('anthropic', 'agent-reasoning', () => fetch(input, init), { signal: init?.signal ?? undefined }) }) };
 }
 
-/** The agent's encoded brain. A missing key sends nothing and does not fall back to another provider. */
-export async function agentReasoningClient(agentId: string, signal?: AbortSignal, teableModel?: string): Promise<{ client: Anthropic; model: string }> {
-  const brain = agentBrain(agentId);
+/** The Teable AI proxy client, the system default and the shared backup. Uses the agents credential, never the base token. */
+async function teableProxyClient(teableModel?: string): Promise<{ client: Anthropic; model: string }> {
+  if (!process.env.TEABLE_AI_API_BASE_URL?.trim()) throw new RuntimeFailure('not_configured', 'teable is not configured. Nothing was sent.', 503);
+  const agentsKey = agentTeableKey();
+  const model = teableModel ?? (await getCreditModel()).model;
+  return { model, client: intelligenceClient(process.env.TEABLE_AI_API_BASE_URL, agentsKey, 100000) };
+}
+
+/**
+ * One provider's reasoning client, by brain. Shared by agent reasoning and by feature (non-agent) model routing so
+ * every surface speaks the same Anthropic Messages shape. A missing key for the chosen provider sends nothing and
+ * never silently switches provider here; feature-level Teable backup is an explicit, logged decision in feature-model.ts.
+ */
+export async function providerReasoningClient(brain: AgentBrain, signal?: AbortSignal, teableModel?: string): Promise<{ client: Anthropic; model: string }> {
   if (brain === 'google') return googleClient(signal);
   if (brain === 'xai') return xaiClient(signal);
   if (brain === 'anthropic') return anthropicClient();
-  if (!process.env.TEABLE_AI_API_BASE_URL?.trim()) throw new RuntimeFailure('not_configured', 'teable is not configured for this agent. Nothing was sent.', 503);
-  const agentsKey = agentTeableKey();
-  const model = teableModel ?? (await getCreditModel()).model;
-  return { model, client: intelligenceClient(process.env.TEABLE_AI_API_BASE_URL,agentsKey,100000) };
+  return teableProxyClient(teableModel);
+}
+
+/** The agent's encoded brain. A missing key sends nothing and does not fall back to another provider. */
+export async function agentReasoningClient(agentId: string, signal?: AbortSignal, teableModel?: string): Promise<{ client: Anthropic; model: string }> {
+  return providerReasoningClient(agentBrain(agentId), signal, teableModel);
 }
