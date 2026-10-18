@@ -7,10 +7,12 @@ This note tells Cursor (and any deployer) which provider API keys the app's mode
 | Env var | Used by | Status |
 | --- | --- | --- |
 | `ANTHROPIC_API_KEY` | Agent brains a1/a2/a7/a10/a11; Information Domain Analysis; Writing Studio | **Must be set** — a1/a2/a10 moved to the Anthropic brain 2026-10-18 (`72376a9`); IDA + Writing Studio move to Claude in the same model-routing pass. A missing key makes these surfaces fail safe (send nothing, no fallback). |
-| `XAI_API_KEY` | Agent brains a3/a4/a5; Entity Search; Social Research; (planned) Grid news summarization | **Must be set** — Entity + Social Research move to Grok in the model-routing pass. |
+| `XAI_API_KEY` | Agent brains a3/a4/a5; Entity Search; Social Research; Grid news summarization; **Grok live-X (Live Search)** | **Must be set** — Entity + Social Research route to Grok (`dc13d59`), Grid news summarization live (`f0af66f`), and every Grok call now pulls live posts from X via Live Search (`db62063`). |
 | `ANTHROPIC_MODEL` | Optional override for the Anthropic model (default `claude-sonnet-4-5`) | Optional |
-| `XAI_MODEL` | Optional override for the xAI model (default `grok-4`) | Optional |
-| `TEABLE_AI_API_KEY` | Default system AI for all other features; Mission Intake; prompt generation | Already configured |
+| `XAI_MODEL` | Optional override for the xAI model (default `grok-4`) | Optional — set `grok-4.7` to run live-X on the newer Grok. |
+| `XAI_LIVE_SEARCH_MODE` | Global Grok Live Search mode: `on` (default), `auto`, or `off` | Optional — `off` disables live-X without a code change. |
+| `XAI_LIVE_SEARCH_MAX` | Cap on X results per Live Search call (1–50) | Optional — unset uses the provider default. |
+| `TEABLE_AI_API_KEY` | Default system AI for all other features; Mission Intake; prompt generation; **logged backup** for every non-Teable feature | Already configured |
 | Gemini / Qolaba key | Grid studio (image/video/audio); Mission Intake request review/cue preview | Already configured |
 
 ## How to set them in Cloudflare (production)
