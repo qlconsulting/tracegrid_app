@@ -2081,6 +2081,31 @@
    "summary": "Creator and social account insights."
   },
   {
+   "id": "creatorlookup-mcp",
+   "name": "CreatorLookup MCP",
+   "domain": "social-signals",
+   "agents": [
+    "a5"
+   ],
+   "status": "catalog",
+   "providerId": "creatorlookup-mcp",
+   "endpoint": "https://creatorlookup.com/mcp",
+   "transport": "streamable_http",
+   "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer ",
+    "env": [
+     "CREATORLOOKUP_API_KEY"
+    ]
+   },
+   "envPrefix": "MCP_CREATORLOOKUP",
+   "allowedTools": [
+    "search_creators"
+   ],
+   "homepage": "https://creatorlookup.com/integrations/mcp",
+   "summary": "Creator search through search_creators. Export, history, and credit balance stay off a normal discovery run."
+  },
+  {
    "id": "scrapecreators-mcp",
    "name": "ScrapeCreators MCP",
    "domain": "social-signals",
