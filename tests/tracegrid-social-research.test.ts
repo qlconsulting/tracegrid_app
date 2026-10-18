@@ -455,14 +455,16 @@ test('analytic agents: the Conductor decides who is needed, each reads only the 
   const post = (id: string): BriefEvidence => ({ id, url: `https://www.reddit.com/r/trucking/comments/${id}/`, title: 'Still waiting', publisher: 'driver (Reddit)', excerpt: 'Still waiting at the gate', social: true, origin: 'signal-monitor' });
   const evidence = [post('P1'), post('P2'), post('P3'), { id: 'W1', url: 'https://www.ft.com/content/rotterdam', title: 'Dockworkers hold out', publisher: 'ft.com', excerpt: 'The dispute turns on pay.', social: false, origin: 'browser-collector' as const }];
   const brief = { summary: 'Drivers report delays.', claims: [] };
-  const common = { request, evidence, brief, model, signal: AbortSignal.timeout(5_000), deadline: Date.now() + 120_000 };
+  // Axiom Forge tailors each activated analyst; inject a deterministic tailoring so the test pins that runAnalyst uses the tailored system.
+  const prepare = (async (_request: unknown, agent: string) => ({ agent, generator: 'axiom-forge' as const, model: 'tailor-m', system: `[tailored] ${agent} analyst for this inquiry`, doctrine: 'doctrine', spec: 'spec', generatedAt: new Date().toISOString(), notice: 'tailored' })) as never;
+  const common = { request, evidence, brief, model, signal: AbortSignal.timeout(5_000), deadline: Date.now() + 120_000, prepare };
   // Selection: the Conductor's reply, by roster id; an unknown or unneeded agent is not activated.
   const tools: string[] = [];
   const call = (async (_model: unknown, input: { tool: string; system: string; content: { evidence: { id: string }[] } }) => {
     tools.push(input.tool);
     if (input.tool === 'record_analysis_plan') return { agents: [{ id: 'A10', needed: true, reason: 'capability claims in the sources' }, { id: 'a9', needed: false, reason: 'no locality' }, { id: 'a12', needed: false, reason: 'little public reaction in the sample' }, { id: 'a6', needed: true, reason: 'not an analytic agent' }] };
     assert.deepEqual(input.content.evidence.map(item => item.id), ['P1', 'P2', 'P3', 'W1'], 'the agent reads only the kept sources');
-    assert.match(input.system, /You are Technical Analysis \(a10\)/);
+    assert.match(input.system, /\[tailored\] a10 analyst for this inquiry/, 'the assessment uses the Axiom Forge-tailored system');
     return { findings: [
       { text: 'Reaction in the sample is drivers at the gate [P1] [P2].', evidenceIds: [], standing: 'inferred' },
       { text: 'The port authority has lost public support.', evidenceIds: ['Z9'], standing: 'supported' },
@@ -489,4 +491,25 @@ test('analytic agents: the Conductor decides who is needed, each reads only the 
   const broken = await runAnalyst('a9', { ...common, call: (async () => { throw new RuntimeFailure('provider_error', 'The Mission Conductor returned an incomplete Local Reasoning assessment.', 502); }) as never });
   assert.deepEqual([broken.ran, broken.findings], [false, []]); assert.match(broken.note ?? '', /Local Reasoning could not complete/);
   assert.deepEqual((await runAnalyst('a10', { ...common, evidence: [] })).ran, false, 'nothing to read, nothing runs');
+});
+
+test('Axiom Forge tailors a social-research analyst, with a deterministic local fallback', async () => {
+  const { prepareSocialAnalyst, analystAgentState } = await import('../lib/tracegrid/analyst/social-research/expert');
+  const request = socialResearchRequestSchema.parse({ query: 'port strike', platform: 'reddit' });
+  const signal = AbortSignal.timeout(5_000);
+  // The state is built only from the request + the agent's role.
+  assert.match(analystAgentState(request, 'a10').identity.role, /Technical Analysis/);
+  // Axiom Forge path: a valid generated artifact becomes the agent's per-run specification.
+  const good = (async () => ({ data: { system: 'SYSTEM '.repeat(10), doctrine: 'DOCTRINE '.repeat(8), spec: 'SPECIFICATION-SUMMARY-OK' }, model: 'axiom-m' })) as never;
+  const forged = await prepareSocialAnalyst(request, 'a10', signal, good);
+  assert.equal(forged.generator, 'axiom-forge');
+  assert.equal(forged.model, 'axiom-m');
+  assert.match(forged.spec, /SPECIFICATION-SUMMARY-OK/);
+  assert.match(forged.notice, /tailored Technical Analysis/);
+  // Local fallback: when the generator fails, a deterministic spec is built without a model (never blocks the run).
+  const bad = (async () => { throw new Error('generator failed'); }) as never;
+  const local = await prepareSocialAnalyst(request, 'a9', signal, bad);
+  assert.equal(local.generator, 'tracegrid-local');
+  assert.match(local.system, /Local Reasoning analyst \(a9\)/);
+  assert.match(local.notice, /did not complete/);
 });
