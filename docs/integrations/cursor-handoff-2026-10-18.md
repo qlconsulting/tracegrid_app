@@ -62,9 +62,11 @@ Add automations that keep the GRIDLOCK Capabilities/Agents/Tools tables current 
 - Intake source review → direct Gemini, Teable backup, lock ritual done (`9febfe3`).
 - Country-table consolidation: 295 Country Files, 0 mismatches, old DR/OS/IE families deleted.
 
-## Axiom Forge tailoring + GRIDLOCK in the analyst/writing features (owner direction 2026-10-18) — CLAUDE is building; NOT a Cursor task
+## Axiom Forge tailoring + GRIDLOCK in the analyst/writing features (owner direction 2026-10-18)
 
-Owner requirement: **Information Domain Analysis, Entity Research, Social Research, and Writing Studio must each tailor their agent via Axiom Forge**, and each must use **GRIDLOCK to identify inputs/mediums/capabilities/agents/tools (as mission intake does)**, with that resolution feeding the Axiom Forge tailoring. The only difference between features is the per-tab inputs. The system LLMs and agent brains are already encoded (`feature-model.ts`; `AGENT_ORCHESTRATION`), so this is NOT a model-wiring change — only the Axiom Forge tailoring + GRIDLOCK-resolution layer.
+**Full plan: `docs/integrations/gridlock-dynamic-dispatch-plan-2026-10-18.md` — read it; it supersedes the summary here and is PENDING your GRIDLOCK table-resolution rewrite (task 3) + the owner's answers to its open questions.**
+
+Evolved requirement: GRIDLOCK must **dynamically identify the agents + tools needed** for each feature (Information Domain Analysis, Entity Research, Social Research, Writing Studio) — the features must NOT pre-designate agents — and the Mission Conductor dispatches them, exactly as Mission Intake does. Each dispatched agent is then **Axiom Forge-tailored** from the tab inputs. The only difference between features is the per-tab inputs. The system LLMs and agent brains are already encoded (`feature-model.ts`; `AGENT_ORCHESTRATION`), so this is NOT a model-wiring change — only the Axiom Forge tailoring + GRIDLOCK-resolution layer.
 
 **Guardrail: GRIDLOCK is a router, NOT an agent. GRIDLOCK is NEVER Axiom-Forge-tailored.** It resolves (input → medium → capability → eligible agents → enabling tools); the resolved agents are what get tailored.
 
