@@ -5,30 +5,6 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblBtRhyyTByAPwZK26\"",
   "fields": [
     {
-      "id": "fldBtUQeYdYcLjkfXzH",
-      "name": "Document Title",
-      "dbFieldName": "Document_Title",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldgPVDoVMWEyIF2oUi",
-      "name": "Organization Code",
-      "dbFieldName": "Organization_Code",
-      "type": "singleLineText",
-      "description": "Organization acronym or local directory identifier; not a country code.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fld2iUCf2mgPG3c3S85",
       "name": "Military Doctrine",
       "dbFieldName": "Military_Doctrine",
@@ -118,6 +94,30 @@
       "dbFieldName": "Economic_Policy",
       "type": "longText",
       "description": "Economic Policy references, citations, excerpts, or research notes relevant to this organization. Fill each domain that applies.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldBtUQeYdYcLjkfXzH",
+      "name": "Document Title",
+      "dbFieldName": "Document_Title",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldgPVDoVMWEyIF2oUi",
+      "name": "Organization Code",
+      "dbFieldName": "Organization_Code",
+      "type": "singleLineText",
+      "description": "Organization acronym or local directory identifier; not a country code.",
       "options": {},
       "cellValueType": "string",
       "isLookup": null,

@@ -1,0 +1,166 @@
+{
+  "id": "tblh2whFmec2SCZVWfr",
+  "name": "African Union — Open Source Repositories",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblh2whFmec2SCZVWfr\"",
+  "fields": [
+    {
+      "id": "fldec7wbQVm6dorqLy4",
+      "name": "Notes",
+      "dbFieldName": "Notes",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldpvbAbDqjnEooZ8Fb",
+      "name": "Repo Type",
+      "dbFieldName": "Repo_Type",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "News aggregator",
+        "Government portal",
+        "Social media archive",
+        "Open dataset",
+        "Forum / community",
+        "Leak / paste site",
+        "Academic / research",
+        "NGO / watchdog",
+        "Corporate registry",
+        "Geospatial / imagery",
+        "Media outlet",
+        "Other"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldm7pGd17y9s1MIOII",
+      "name": "Access Method",
+      "dbFieldName": "Access_Method",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Open web",
+        "RSS / feed",
+        "API",
+        "Scrape",
+        "Login required",
+        "Paid / subscription"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldEVx3FBm586syIuvP",
+      "name": "Repository Name",
+      "dbFieldName": "Repository_Name",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldhRaWMusWlPCHEmld",
+      "name": "URL",
+      "dbFieldName": "URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldZOFZaEREU0BbavPW",
+      "name": "Coverage Focus",
+      "dbFieldName": "Coverage_Focus",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld1BeWIuxPOLnOemAK",
+      "name": "Language",
+      "dbFieldName": "Language",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldpRH590qONI0RdESx",
+      "name": "Update Cadence",
+      "dbFieldName": "Update_Cadence",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldyyLatDRxBlK2ENR0",
+      "name": "Reliability Note",
+      "dbFieldName": "Reliability_Note",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldsFYTCCwJeB0fr4UX",
+      "name": "Enabled",
+      "dbFieldName": "Enabled",
+      "type": "checkbox",
+      "description": null,
+      "options": {},
+      "cellValueType": "boolean",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld9pRfxtamutyiq0pb",
+      "name": "Last Checked",
+      "dbFieldName": "Last_Checked",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "utc"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

@@ -5,6 +5,50 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblQ3AluISLcscYW12r\"",
   "fields": [
     {
+      "id": "fldrfeVGlHZOHpjz26Y",
+      "name": "Name Evidence",
+      "dbFieldName": "Name_Evidence",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "flda28dSXC1BQPk9i1l",
+      "name": "Notes",
+      "dbFieldName": "Notes",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldhf0i4BsOuPAzycIq",
+      "name": "Entity Type",
+      "dbFieldName": "Entity_Type",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Government Portal",
+        "Cabinet Directory",
+        "Ministry or Department",
+        "Government Agency",
+        "Alliance or Organization",
+        "Organization Body",
+        "Territory Administration"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldNQvvQv3CauWJeQ2d",
       "name": "Official Entity Name",
       "dbFieldName": "Official_Entity_Name",
@@ -154,50 +198,6 @@
       "type": "singleLineText",
       "description": null,
       "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldrfeVGlHZOHpjz26Y",
-      "name": "Name Evidence",
-      "dbFieldName": "Name_Evidence",
-      "type": "longText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "flda28dSXC1BQPk9i1l",
-      "name": "Notes",
-      "dbFieldName": "Notes",
-      "type": "longText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldhf0i4BsOuPAzycIq",
-      "name": "Entity Type",
-      "dbFieldName": "Entity_Type",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Government Portal",
-        "Cabinet Directory",
-        "Ministry or Department",
-        "Government Agency",
-        "Alliance or Organization",
-        "Organization Body",
-        "Territory Administration"
-      ],
       "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,

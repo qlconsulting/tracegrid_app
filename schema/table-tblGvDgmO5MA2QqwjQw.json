@@ -5,78 +5,6 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblGvDgmO5MA2QqwjQw\"",
   "fields": [
     {
-      "id": "fldl6qQLajfZ332T8cz",
-      "name": "Document Title",
-      "dbFieldName": "Document_Title",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldFVKmSlZaUTMR6mJI",
-      "name": "Country Code",
-      "dbFieldName": "Country_Code",
-      "type": "singleLineText",
-      "description": "Three-letter ISO 3166-1 code; XKS is used for Kosovo.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldDNQRL4GNs64VYT9a",
-      "name": "Military Doctrine",
-      "dbFieldName": "Military_Doctrine",
-      "type": "longText",
-      "description": "Military Doctrine references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldbrhmSgxXm9SRVUUJ",
-      "name": "Foreign Affairs",
-      "dbFieldName": "Foreign_Affairs",
-      "type": "longText",
-      "description": "Foreign Affairs references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldghuzU27abVpdHokq",
-      "name": "Academic Research",
-      "dbFieldName": "Academic_Research",
-      "type": "longText",
-      "description": "Academic Research references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldNiHSAyffArym4ZgX",
-      "name": "Intelligence",
-      "dbFieldName": "Intelligence",
-      "type": "longText",
-      "description": "Intelligence references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldDndJwlhSjxSl0t3q",
       "name": "National Security",
       "dbFieldName": "National_Security",
@@ -149,48 +77,6 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fldIrP6LAQYly8qxVIC",
-      "name": "Public Safety",
-      "dbFieldName": "Public_Safety",
-      "type": "longText",
-      "description": "Public Safety references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldV8Zq1quY0waa8yB7",
-      "name": "Issuing Organization",
-      "dbFieldName": "Issuing_Organization",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldVfg4pNEcDI2TldXN",
-      "name": "Publication Date",
-      "dbFieldName": "Publication_Date",
-      "type": "date",
-      "description": null,
-      "options": {
-        "formatting": {
-          "date": "YYYY-MM-DD",
-          "time": "None",
-          "timeZone": "America/Los_Angeles"
-        }
-      },
-      "cellValueType": "dateTime",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldvZ9z0DK5Orf1ic3Y",
       "name": "Reference URL / Source Link",
       "dbFieldName": "Reference_URL_Source_Link",
@@ -255,6 +141,90 @@
       "isMultipleCellValue": false
     },
     {
+      "id": "fldl6qQLajfZ332T8cz",
+      "name": "Document Title",
+      "dbFieldName": "Document_Title",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldFVKmSlZaUTMR6mJI",
+      "name": "Country Code",
+      "dbFieldName": "Country_Code",
+      "type": "singleLineText",
+      "description": "Three-letter ISO 3166-1 code; XKS is used for Kosovo.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldDNQRL4GNs64VYT9a",
+      "name": "Military Doctrine",
+      "dbFieldName": "Military_Doctrine",
+      "type": "longText",
+      "description": "Military Doctrine references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldbrhmSgxXm9SRVUUJ",
+      "name": "Foreign Affairs",
+      "dbFieldName": "Foreign_Affairs",
+      "type": "longText",
+      "description": "Foreign Affairs references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldghuzU27abVpdHokq",
+      "name": "Academic Research",
+      "dbFieldName": "Academic_Research",
+      "type": "longText",
+      "description": "Academic Research references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldNiHSAyffArym4ZgX",
+      "name": "Intelligence",
+      "dbFieldName": "Intelligence",
+      "type": "longText",
+      "description": "Intelligence references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldV8Zq1quY0waa8yB7",
+      "name": "Issuing Organization",
+      "dbFieldName": "Issuing_Organization",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldS7DHmoJyzYO9YD4P",
       "name": "Reference Type",
       "dbFieldName": "Reference_Type",
@@ -270,6 +240,36 @@
         "Directory Links"
       ],
       "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldIrP6LAQYly8qxVIC",
+      "name": "Public Safety",
+      "dbFieldName": "Public_Safety",
+      "type": "longText",
+      "description": "Public Safety references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldVfg4pNEcDI2TldXN",
+      "name": "Publication Date",
+      "dbFieldName": "Publication_Date",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
       "isLookup": null,
       "isComputed": null,
       "isMultipleCellValue": false

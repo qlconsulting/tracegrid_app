@@ -5,90 +5,6 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblDYQtMFeSVUUJsjYT\"",
   "fields": [
     {
-      "id": "fldMJ8JMwWEycrHXHGK",
-      "name": "Official Entity Name",
-      "dbFieldName": "Official_Entity_Name",
-      "type": "singleLineText",
-      "description": "Full institution name as stated on the verified official page; preserve the country’s own nomenclature.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldetgn13L9oLy65vHE",
-      "name": "Directory Entity Name",
-      "dbFieldName": "Directory_Entity_Name",
-      "type": "singleLineText",
-      "description": "Institution name used by the source directory; retained to expose naming differences.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldRzh3tDMNOAf1h3yH",
-      "name": "Country / Organization",
-      "dbFieldName": "Country_Organization",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldZNBVurni7vDEMDwl",
-      "name": "Entity Code",
-      "dbFieldName": "Entity_Code",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fld19XK2BqKTm8a9Tmn",
-      "name": "Functional Category",
-      "dbFieldName": "Functional_Category",
-      "type": "singleLineText",
-      "description": "Comparison category; does not replace the institution’s official title.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldZZboe8cvRS4caGGQ",
-      "name": "Verified URL",
-      "dbFieldName": "Verified_URL",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldkyirc7xNackd373I",
-      "name": "Official Attribution URL",
-      "dbFieldName": "Official_Attribution_URL",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldF17J6lZFifMcwGPA",
       "name": "Attribution Evidence",
       "dbFieldName": "Attribution_Evidence",
@@ -184,6 +100,106 @@
       "isMultipleCellValue": false
     },
     {
+      "id": "fld0pwyM3wf1mFJfrmQ",
+      "name": "Access Check",
+      "dbFieldName": "Access_Check",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Reachable",
+        "Access restricted",
+        "Unavailable"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldMJ8JMwWEycrHXHGK",
+      "name": "Official Entity Name",
+      "dbFieldName": "Official_Entity_Name",
+      "type": "singleLineText",
+      "description": "Full institution name as stated on the verified official page; preserve the country’s own nomenclature.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldetgn13L9oLy65vHE",
+      "name": "Directory Entity Name",
+      "dbFieldName": "Directory_Entity_Name",
+      "type": "singleLineText",
+      "description": "Institution name used by the source directory; retained to expose naming differences.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldRzh3tDMNOAf1h3yH",
+      "name": "Country / Organization",
+      "dbFieldName": "Country_Organization",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldZNBVurni7vDEMDwl",
+      "name": "Entity Code",
+      "dbFieldName": "Entity_Code",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld19XK2BqKTm8a9Tmn",
+      "name": "Functional Category",
+      "dbFieldName": "Functional_Category",
+      "type": "singleLineText",
+      "description": "Comparison category; does not replace the institution’s official title.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldZZboe8cvRS4caGGQ",
+      "name": "Verified URL",
+      "dbFieldName": "Verified_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldkyirc7xNackd373I",
+      "name": "Official Attribution URL",
+      "dbFieldName": "Official_Attribution_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldP0fAgkKGISe81CP6",
       "name": "Entity Type",
       "dbFieldName": "Entity_Type",
@@ -242,22 +258,6 @@
         "Official page reviewed",
         "Official directory and page",
         "Linked from official website"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fld0pwyM3wf1mFJfrmQ",
-      "name": "Access Check",
-      "dbFieldName": "Access_Check",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Reachable",
-        "Access restricted",
-        "Unavailable"
       ],
       "cellValueType": "string",
       "isLookup": null,

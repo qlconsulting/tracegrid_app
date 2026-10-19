@@ -5,6 +5,77 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblBxCKiCEAfgsTdu43\"",
   "fields": [
     {
+      "id": "fld0C86b4rAhXvSoqa7",
+      "name": "Evidence_Status",
+      "dbFieldName": "Evidence_Status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Official statistics",
+        "Official publisher index",
+        "Derived official data",
+        "Corroborated",
+        "Awaiting official evidence",
+        "Methodology required",
+        "Source inaccessible",
+        "Conflicting evidence",
+        "Not applicable"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldxq9D66OHbOWAYsjG",
+      "name": "Value_Kind",
+      "dbFieldName": "Value_Kind",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Reported",
+        "Estimate",
+        "Modelled estimate",
+        "Derived",
+        "Unknown"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldFqG3r4F42xJcPcPt",
+      "name": "Freshness",
+      "dbFieldName": "Freshness",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Recent",
+        "Historical",
+        "Unknown"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldRCkBYDHnCRmyNxaV",
+      "name": "Auto_Update",
+      "dbFieldName": "Auto_Update",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Enabled",
+        "Manual hold"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldl8oMV0SI7atpnCEs",
       "name": "Source_Excerpt",
       "dbFieldName": "Source_Excerpt",
@@ -432,77 +503,6 @@
         "Conflict",
         "Bodily Autonomy",
         "Low Risk"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fld0C86b4rAhXvSoqa7",
-      "name": "Evidence_Status",
-      "dbFieldName": "Evidence_Status",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Official statistics",
-        "Official publisher index",
-        "Derived official data",
-        "Corroborated",
-        "Awaiting official evidence",
-        "Methodology required",
-        "Source inaccessible",
-        "Conflicting evidence",
-        "Not applicable"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldxq9D66OHbOWAYsjG",
-      "name": "Value_Kind",
-      "dbFieldName": "Value_Kind",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Reported",
-        "Estimate",
-        "Modelled estimate",
-        "Derived",
-        "Unknown"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldFqG3r4F42xJcPcPt",
-      "name": "Freshness",
-      "dbFieldName": "Freshness",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Recent",
-        "Historical",
-        "Unknown"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldRCkBYDHnCRmyNxaV",
-      "name": "Auto_Update",
-      "dbFieldName": "Auto_Update",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Enabled",
-        "Manual hold"
       ],
       "cellValueType": "string",
       "isLookup": null,

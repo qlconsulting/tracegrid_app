@@ -5,18 +5,6 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tbl356o0FK4eBuCEUW9\"",
   "fields": [
     {
-      "id": "flddkqGVddjG78dvyPs",
-      "name": "Document Title",
-      "dbFieldName": "Document_Title",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fld3nWMdo7P1isN6cBW",
       "name": "Country Code",
       "dbFieldName": "Country_Code",
@@ -161,18 +149,6 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fldMtiBHkWo1uWoXosJ",
-      "name": "Issuing Organization",
-      "dbFieldName": "Issuing_Organization",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldbPJnS6SLtd2S9Ywm",
       "name": "Publication Date",
       "dbFieldName": "Publication_Date",
@@ -249,6 +225,30 @@
         "Active Baseline",
         "Superseded"
       ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "flddkqGVddjG78dvyPs",
+      "name": "Document Title",
+      "dbFieldName": "Document_Title",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldMtiBHkWo1uWoXosJ",
+      "name": "Issuing Organization",
+      "dbFieldName": "Issuing_Organization",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
       "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,

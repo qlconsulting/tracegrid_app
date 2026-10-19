@@ -1,0 +1,166 @@
+{
+  "id": "tblVsOSPEHSA32tYrOO",
+  "name": "Bahamas — Open Source Repositories",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblVsOSPEHSA32tYrOO\"",
+  "fields": [
+    {
+      "id": "fld6MITxoWW9k0CKt6e",
+      "name": "Repository Name",
+      "dbFieldName": "Repository_Name",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldQxKLGkuXOCeolm8B",
+      "name": "URL",
+      "dbFieldName": "URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld2yU6ratkVhjAwUau",
+      "name": "Coverage Focus",
+      "dbFieldName": "Coverage_Focus",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldxed4p3M2uMUCayE2",
+      "name": "Language",
+      "dbFieldName": "Language",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldAj0VQ6PmqoIu8A5e",
+      "name": "Update Cadence",
+      "dbFieldName": "Update_Cadence",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldfqkEhKRDMdcrfdCA",
+      "name": "Reliability Note",
+      "dbFieldName": "Reliability_Note",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldtkBcpb2a75R4j6lV",
+      "name": "Enabled",
+      "dbFieldName": "Enabled",
+      "type": "checkbox",
+      "description": null,
+      "options": {},
+      "cellValueType": "boolean",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldfAM7N0myxewRDSLN",
+      "name": "Last Checked",
+      "dbFieldName": "Last_Checked",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "utc"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "flddb6hHiXKprNw3wjp",
+      "name": "Notes",
+      "dbFieldName": "Notes",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldHafVcknJJAAbI7U5",
+      "name": "Access Method",
+      "dbFieldName": "Access_Method",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Open web",
+        "RSS / feed",
+        "API",
+        "Scrape",
+        "Login required",
+        "Paid / subscription"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldk661lbTH9DANdhsE",
+      "name": "Repo Type",
+      "dbFieldName": "Repo_Type",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "News aggregator",
+        "Government portal",
+        "Social media archive",
+        "Open dataset",
+        "Forum / community",
+        "Leak / paste site",
+        "Academic / research",
+        "NGO / watchdog",
+        "Corporate registry",
+        "Geospatial / imagery",
+        "Media outlet",
+        "Other"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

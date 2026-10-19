@@ -1,0 +1,166 @@
+{
+  "id": "tblmMvc422tc8QT7fHp",
+  "name": "Christmas Island — Open Source Repositories",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblmMvc422tc8QT7fHp\"",
+  "fields": [
+    {
+      "id": "fldzpqS96A9gSKCPDBm",
+      "name": "Repository Name",
+      "dbFieldName": "Repository_Name",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldBcuIpIJ8iQN2tx87",
+      "name": "URL",
+      "dbFieldName": "URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld7Z29JwmB7E5hJeDi",
+      "name": "Coverage Focus",
+      "dbFieldName": "Coverage_Focus",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld8MkBqquVsSkmrdqG",
+      "name": "Language",
+      "dbFieldName": "Language",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld2zOH7olAQXHtxrHk",
+      "name": "Update Cadence",
+      "dbFieldName": "Update_Cadence",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "flductczL4xegyQFYNh",
+      "name": "Reliability Note",
+      "dbFieldName": "Reliability_Note",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldzBZEMjIWV71nUqJd",
+      "name": "Enabled",
+      "dbFieldName": "Enabled",
+      "type": "checkbox",
+      "description": null,
+      "options": {},
+      "cellValueType": "boolean",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldNnFgLsT7pC5fzqq4",
+      "name": "Last Checked",
+      "dbFieldName": "Last_Checked",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "utc"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldMiKqiXBqsV1Jo7t8",
+      "name": "Notes",
+      "dbFieldName": "Notes",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldqAcAdA2HTfnwcb4b",
+      "name": "Repo Type",
+      "dbFieldName": "Repo_Type",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "News aggregator",
+        "Government portal",
+        "Social media archive",
+        "Open dataset",
+        "Forum / community",
+        "Leak / paste site",
+        "Academic / research",
+        "NGO / watchdog",
+        "Corporate registry",
+        "Geospatial / imagery",
+        "Media outlet",
+        "Other"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldOJ9V6buodDIWncHv",
+      "name": "Access Method",
+      "dbFieldName": "Access_Method",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Open web",
+        "RSS / feed",
+        "API",
+        "Scrape",
+        "Login required",
+        "Paid / subscription"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

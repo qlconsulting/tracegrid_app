@@ -5,6 +5,38 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblZ1Jk2xpPqXKHeo8w\"",
   "fields": [
     {
+      "id": "fldaODqjUGd6mzCuXdY",
+      "name": "Verification Method",
+      "dbFieldName": "Verification_Method",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Official page reviewed",
+        "Official directory and page",
+        "Linked from official website"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldUK0GXRVg1H9gMU5T",
+      "name": "Access Check",
+      "dbFieldName": "Access_Check",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Reachable",
+        "Access restricted",
+        "Unavailable"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldHqBz1nUg70LnXCQv",
       "name": "Functional Category",
       "dbFieldName": "Functional_Category",
@@ -226,38 +258,6 @@
         "Weibo",
         "VK",
         "Other"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldaODqjUGd6mzCuXdY",
-      "name": "Verification Method",
-      "dbFieldName": "Verification_Method",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Official page reviewed",
-        "Official directory and page",
-        "Linked from official website"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldUK0GXRVg1H9gMU5T",
-      "name": "Access Check",
-      "dbFieldName": "Access_Check",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Reachable",
-        "Access restricted",
-        "Unavailable"
       ],
       "cellValueType": "string",
       "isLookup": null,

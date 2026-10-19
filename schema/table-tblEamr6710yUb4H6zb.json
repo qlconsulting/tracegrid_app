@@ -439,6 +439,24 @@
       "isMultipleCellValue": false
     },
     {
+      "id": "fldONeDM5KY1PgHWfrq",
+      "name": "Value_Kind",
+      "dbFieldName": "Value_Kind",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Reported",
+        "Estimate",
+        "Modelled estimate",
+        "Derived",
+        "Unknown"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fld9A769Zn5MqxKqmX4",
       "name": "Evidence_Status",
       "dbFieldName": "Evidence_Status",
@@ -454,24 +472,6 @@
         "Source inaccessible",
         "Conflicting evidence",
         "Not applicable"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldONeDM5KY1PgHWfrq",
-      "name": "Value_Kind",
-      "dbFieldName": "Value_Kind",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Reported",
-        "Estimate",
-        "Modelled estimate",
-        "Derived",
-        "Unknown"
       ],
       "cellValueType": "string",
       "isLookup": null,

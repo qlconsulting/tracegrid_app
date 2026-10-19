@@ -5,6 +5,71 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblmQfyIqg4HM1we1Lp\"",
   "fields": [
     {
+      "id": "fld74LKTCMeHzsuj8y3",
+      "name": "HTTP Status",
+      "dbFieldName": "HTTP_Status",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld564xna0HQtcLkor5",
+      "name": "Resolved URL",
+      "dbFieldName": "Resolved_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld2HvIW9mihk9Q9Jzw",
+      "name": "Official Page Title",
+      "dbFieldName": "Official_Page_Title",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldunzAbbQa8xapeCpr",
+      "name": "Name Evidence",
+      "dbFieldName": "Name_Evidence",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldWIkIB8NlxCGcLjwK",
+      "name": "Notes",
+      "dbFieldName": "Notes",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "flduweguDdfsqg2VcjA",
       "name": "Official Entity Name",
       "dbFieldName": "Official_Entity_Name",
@@ -114,71 +179,6 @@
         }
       },
       "cellValueType": "dateTime",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fld74LKTCMeHzsuj8y3",
-      "name": "HTTP Status",
-      "dbFieldName": "HTTP_Status",
-      "type": "number",
-      "description": null,
-      "options": {
-        "formatting": {
-          "type": "decimal",
-          "precision": 2
-        }
-      },
-      "cellValueType": "number",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fld564xna0HQtcLkor5",
-      "name": "Resolved URL",
-      "dbFieldName": "Resolved_URL",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fld2HvIW9mihk9Q9Jzw",
-      "name": "Official Page Title",
-      "dbFieldName": "Official_Page_Title",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldunzAbbQa8xapeCpr",
-      "name": "Name Evidence",
-      "dbFieldName": "Name_Evidence",
-      "type": "longText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldWIkIB8NlxCGcLjwK",
-      "name": "Notes",
-      "dbFieldName": "Notes",
-      "type": "longText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,
       "isMultipleCellValue": false

@@ -5,6 +5,18 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblbLIJDL0eCTWa9wiZ\"",
   "fields": [
     {
+      "id": "fldcHvEbCUSJ6kqvtrz",
+      "name": "Infrastructure",
+      "dbFieldName": "Infrastructure",
+      "type": "longText",
+      "description": "Infrastructure references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldA9UQv5xMyFd3VbaP",
       "name": "Document Title",
       "dbFieldName": "Document_Title",
@@ -118,18 +130,6 @@
       "dbFieldName": "Economic_Policy",
       "type": "longText",
       "description": "Economic Policy references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldcHvEbCUSJ6kqvtrz",
-      "name": "Infrastructure",
-      "dbFieldName": "Infrastructure",
-      "type": "longText",
-      "description": "Infrastructure references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
       "options": {},
       "cellValueType": "string",
       "isLookup": null,

@@ -5,6 +5,22 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblBEfdrdbPijAwvCsD\"",
   "fields": [
     {
+      "id": "fld4qf7GaMcEF3tDQ92",
+      "name": "Freshness",
+      "dbFieldName": "Freshness",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Recent",
+        "Historical",
+        "Unknown"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldwNy63yZz464CYAKL",
       "name": "Metric_Key",
       "dbFieldName": "Metric_Key",
@@ -471,22 +487,6 @@
         "Estimate",
         "Modelled estimate",
         "Derived",
-        "Unknown"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fld4qf7GaMcEF3tDQ92",
-      "name": "Freshness",
-      "dbFieldName": "Freshness",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Recent",
-        "Historical",
         "Unknown"
       ],
       "cellValueType": "string",

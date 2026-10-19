@@ -5,30 +5,6 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblmYTKTfoHids8y4u8\"",
   "fields": [
     {
-      "id": "fldFLyj8D28kYTEsBZb",
-      "name": "Document Title",
-      "dbFieldName": "Document_Title",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fld8m1J7ruIkybwYcom",
-      "name": "Organization Code",
-      "dbFieldName": "Organization_Code",
-      "type": "singleLineText",
-      "description": "Organization acronym or local directory identifier; not a country code.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldUtddtFqweNUNAjLY",
       "name": "Military Doctrine",
       "dbFieldName": "Military_Doctrine",
@@ -106,6 +82,30 @@
       "dbFieldName": "Governance",
       "type": "longText",
       "description": "Governance references, citations, excerpts, or research notes relevant to this organization. Fill each domain that applies.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldFLyj8D28kYTEsBZb",
+      "name": "Document Title",
+      "dbFieldName": "Document_Title",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld8m1J7ruIkybwYcom",
+      "name": "Organization Code",
+      "dbFieldName": "Organization_Code",
+      "type": "singleLineText",
+      "description": "Organization acronym or local directory identifier; not a country code.",
       "options": {},
       "cellValueType": "string",
       "isLookup": null,

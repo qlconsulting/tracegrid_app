@@ -5,54 +5,6 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblRV9izZtWpLxHR5fx\"",
   "fields": [
     {
-      "id": "fldthyMWvNBaPTvCOG3",
-      "name": "Document Title",
-      "dbFieldName": "Document_Title",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldQhLe8NwnVCsvAqAf",
-      "name": "Country Code",
-      "dbFieldName": "Country_Code",
-      "type": "singleLineText",
-      "description": "Three-letter ISO 3166-1 code; XKS is used for Kosovo.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldFwkfxDbHFL4VwqEc",
-      "name": "Military Doctrine",
-      "dbFieldName": "Military_Doctrine",
-      "type": "longText",
-      "description": "Military Doctrine references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldT8UdzgdPZRJrGpK9",
-      "name": "Foreign Affairs",
-      "dbFieldName": "Foreign_Affairs",
-      "type": "longText",
-      "description": "Foreign Affairs references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldEmPGd4ZJG6klWdWe",
       "name": "Academic Research",
       "dbFieldName": "Academic_Research",
@@ -255,6 +207,42 @@
       "isMultipleCellValue": false
     },
     {
+      "id": "fldthyMWvNBaPTvCOG3",
+      "name": "Document Title",
+      "dbFieldName": "Document_Title",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldQhLe8NwnVCsvAqAf",
+      "name": "Country Code",
+      "dbFieldName": "Country_Code",
+      "type": "singleLineText",
+      "description": "Three-letter ISO 3166-1 code; XKS is used for Kosovo.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldFwkfxDbHFL4VwqEc",
+      "name": "Military Doctrine",
+      "dbFieldName": "Military_Doctrine",
+      "type": "longText",
+      "description": "Military Doctrine references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldsr49RiALLVJYs7CZ",
       "name": "Reference Type",
       "dbFieldName": "Reference_Type",
@@ -269,6 +257,18 @@
         "Needs Classification",
         "Directory Links"
       ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldT8UdzgdPZRJrGpK9",
+      "name": "Foreign Affairs",
+      "dbFieldName": "Foreign_Affairs",
+      "type": "longText",
+      "description": "Foreign Affairs references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
       "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,

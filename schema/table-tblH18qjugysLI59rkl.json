@@ -5,18 +5,6 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblH18qjugysLI59rkl\"",
   "fields": [
     {
-      "id": "fldz2OWnuMlFaRZ9mIh",
-      "name": "Document Title",
-      "dbFieldName": "Document_Title",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldf3YXfT4e4pGTtR48",
       "name": "Country Code",
       "dbFieldName": "Country_Code",
@@ -249,6 +237,18 @@
         "Active Baseline",
         "Superseded"
       ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldz2OWnuMlFaRZ9mIh",
+      "name": "Document Title",
+      "dbFieldName": "Document_Title",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
       "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,

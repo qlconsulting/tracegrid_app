@@ -1,0 +1,92 @@
+{
+  "id": "tblnGUVP1PQktnzppC5",
+  "name": "GRIDLOCK Tools",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblnGUVP1PQktnzppC5\"",
+  "fields": [
+    {
+      "id": "fldK01v6f1QSwLTAbng",
+      "name": "Tool Name",
+      "dbFieldName": "Tool_Name",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "flduYWItVQPhtEny4Uw",
+      "name": "Provider",
+      "dbFieldName": "Provider",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldrMOJuCiup3bYwD8v",
+      "name": "Functional Capabilities",
+      "dbFieldName": "Functional_Capabilities",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldYeiCptJcs2hNFLGY",
+      "name": "Effect",
+      "dbFieldName": "Effect",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldPHbyvdG9PCfuzbOf",
+      "name": "Agent IDs",
+      "dbFieldName": "Agent_IDs",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldXec3thLi8cEay9Nq",
+      "name": "Abstract MCP Category",
+      "dbFieldName": "Abstract_MCP_Category",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldnziT9T2rVeHFIced",
+      "name": "Tool Key",
+      "dbFieldName": "Tool_Key",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

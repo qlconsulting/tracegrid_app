@@ -5,6 +5,18 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblPUGrCEur6T5yNsae\"",
   "fields": [
     {
+      "id": "fldvB8NzzHyRnkHjg2w",
+      "name": "Research Notes",
+      "dbFieldName": "Research_Notes",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldjpLMx2aKVoR228Ke",
       "name": "Document Title",
       "dbFieldName": "Document_Title",
@@ -227,34 +239,6 @@
       "isMultipleCellValue": true
     },
     {
-      "id": "fldvB8NzzHyRnkHjg2w",
-      "name": "Research Notes",
-      "dbFieldName": "Research_Notes",
-      "type": "longText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldNPj2DxGNsxQGJENL",
-      "name": "Operational Status",
-      "dbFieldName": "Operational_Status",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Under Review",
-        "Active Baseline",
-        "Superseded"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldAgiNhy30U2pK2poX",
       "name": "Reference Type",
       "dbFieldName": "Reference_Type",
@@ -281,6 +265,22 @@
       "type": "longText",
       "description": "Immutable Rival Ads advertising-strategy export, with provider attribution and analysis period. Contextual media intelligence, not official doctrine or verified attribution.",
       "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldNPj2DxGNsxQGJENL",
+      "name": "Operational Status",
+      "dbFieldName": "Operational_Status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Under Review",
+        "Active Baseline",
+        "Superseded"
+      ],
       "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,

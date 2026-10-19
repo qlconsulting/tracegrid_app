@@ -5,6 +5,46 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblEspQGDwFz00nLxdw\"",
   "fields": [
     {
+      "id": "fld5x8m4G8caR9e5sCW",
+      "name": "Review_Notes",
+      "dbFieldName": "Review_Notes",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldevJwcYzvhly002kD",
+      "name": "Research_Query",
+      "dbFieldName": "Research_Query",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld6LRnMw3M3ChTuCtm",
+      "name": "Freshness",
+      "dbFieldName": "Freshness",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Recent",
+        "Historical",
+        "Unknown"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldkASyytTlfGpidlHi",
       "name": "Metric_Key",
       "dbFieldName": "Metric_Key",
@@ -265,30 +305,6 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fld5x8m4G8caR9e5sCW",
-      "name": "Review_Notes",
-      "dbFieldName": "Review_Notes",
-      "type": "longText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldevJwcYzvhly002kD",
-      "name": "Research_Query",
-      "dbFieldName": "Research_Query",
-      "type": "longText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldGGQickNQdsdpyCUO",
       "name": "Country_Core_Record_URL",
       "dbFieldName": "Country_Core_Record_URL",
@@ -471,22 +487,6 @@
         "Estimate",
         "Modelled estimate",
         "Derived",
-        "Unknown"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fld6LRnMw3M3ChTuCtm",
-      "name": "Freshness",
-      "dbFieldName": "Freshness",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Recent",
-        "Historical",
         "Unknown"
       ],
       "cellValueType": "string",

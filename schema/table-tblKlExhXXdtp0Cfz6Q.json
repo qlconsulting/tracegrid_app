@@ -5,6 +5,91 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblKlExhXXdtp0Cfz6Q\"",
   "fields": [
     {
+      "id": "fldxcWgpjJx0a6l34hC",
+      "name": "Entity Type",
+      "dbFieldName": "Entity_Type",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Government Portal",
+        "Cabinet Directory",
+        "Ministry or Department",
+        "Government Agency",
+        "Alliance or Organization",
+        "Organization Body",
+        "Territory Administration"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldrT9YpMCkdSNMekKa",
+      "name": "HTTP Status",
+      "dbFieldName": "HTTP_Status",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldWThmJaKTAaCiTX7O",
+      "name": "Resolved URL",
+      "dbFieldName": "Resolved_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldUNqTP31DSCM75u8G",
+      "name": "Official Page Title",
+      "dbFieldName": "Official_Page_Title",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldsWSyGAdqZ2OMRMFd",
+      "name": "Name Evidence",
+      "dbFieldName": "Name_Evidence",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldBIJ8LkFxImgtCLyD",
+      "name": "Notes",
+      "dbFieldName": "Notes",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldBlvtQXSptnjdAxn0",
       "name": "Official Entity Name",
       "dbFieldName": "Official_Entity_Name",
@@ -114,91 +199,6 @@
         }
       },
       "cellValueType": "dateTime",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldrT9YpMCkdSNMekKa",
-      "name": "HTTP Status",
-      "dbFieldName": "HTTP_Status",
-      "type": "number",
-      "description": null,
-      "options": {
-        "formatting": {
-          "type": "decimal",
-          "precision": 2
-        }
-      },
-      "cellValueType": "number",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldWThmJaKTAaCiTX7O",
-      "name": "Resolved URL",
-      "dbFieldName": "Resolved_URL",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldUNqTP31DSCM75u8G",
-      "name": "Official Page Title",
-      "dbFieldName": "Official_Page_Title",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldsWSyGAdqZ2OMRMFd",
-      "name": "Name Evidence",
-      "dbFieldName": "Name_Evidence",
-      "type": "longText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldBIJ8LkFxImgtCLyD",
-      "name": "Notes",
-      "dbFieldName": "Notes",
-      "type": "longText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldxcWgpjJx0a6l34hC",
-      "name": "Entity Type",
-      "dbFieldName": "Entity_Type",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Government Portal",
-        "Cabinet Directory",
-        "Ministry or Department",
-        "Government Agency",
-        "Alliance or Organization",
-        "Organization Body",
-        "Territory Administration"
-      ],
-      "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,
       "isMultipleCellValue": false

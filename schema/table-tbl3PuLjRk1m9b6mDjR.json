@@ -5,6 +5,18 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tbl3PuLjRk1m9b6mDjR\"",
   "fields": [
     {
+      "id": "fldZ6Gc362OkAxmgIdC",
+      "name": "Economic Policy",
+      "dbFieldName": "Economic_Policy",
+      "type": "longText",
+      "description": "Economic Policy references, citations, excerpts, or research notes relevant to this organization. Fill each domain that applies.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fld0Dpz8SjeiJeUCRA8",
       "name": "Document Title",
       "dbFieldName": "Document_Title",
@@ -113,16 +125,16 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fldZ6Gc362OkAxmgIdC",
-      "name": "Economic Policy",
-      "dbFieldName": "Economic_Policy",
-      "type": "longText",
-      "description": "Economic Policy references, citations, excerpts, or research notes relevant to this organization. Fill each domain that applies.",
+      "id": "flduLybvgX9JTLs4tQC",
+      "name": "Attachments",
+      "dbFieldName": "Attachments",
+      "type": "attachment",
+      "description": null,
       "options": {},
       "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,
-      "isMultipleCellValue": false
+      "isMultipleCellValue": true
     },
     {
       "id": "fldTG3wHq1pjWIp2eNQ",
@@ -213,18 +225,6 @@
       "isLookup": null,
       "isComputed": null,
       "isMultipleCellValue": false
-    },
-    {
-      "id": "flduLybvgX9JTLs4tQC",
-      "name": "Attachments",
-      "dbFieldName": "Attachments",
-      "type": "attachment",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": true
     },
     {
       "id": "fldO1zEA1z0irUg6ZrM",

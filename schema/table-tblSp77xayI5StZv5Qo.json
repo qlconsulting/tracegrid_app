@@ -5,6 +5,28 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblSp77xayI5StZv5Qo\"",
   "fields": [
     {
+      "id": "fldRIjMdeED9f9VPSgA",
+      "name": "Evidence_Status",
+      "dbFieldName": "Evidence_Status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Official statistics",
+        "Official publisher index",
+        "Derived official data",
+        "Corroborated",
+        "Awaiting official evidence",
+        "Methodology required",
+        "Source inaccessible",
+        "Conflicting evidence",
+        "Not applicable"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldG2lU1wHr91Fam0eL",
       "name": "Metric_Key",
       "dbFieldName": "Metric_Key",
@@ -432,28 +454,6 @@
         "Conflict",
         "Bodily Autonomy",
         "Low Risk"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldRIjMdeED9f9VPSgA",
-      "name": "Evidence_Status",
-      "dbFieldName": "Evidence_Status",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Official statistics",
-        "Official publisher index",
-        "Derived official data",
-        "Corroborated",
-        "Awaiting official evidence",
-        "Methodology required",
-        "Source inaccessible",
-        "Conflicting evidence",
-        "Not applicable"
       ],
       "cellValueType": "string",
       "isLookup": null,

@@ -479,6 +479,21 @@
       "isMultipleCellValue": false
     },
     {
+      "id": "fldnFNqfQD3aYaxeOBq",
+      "name": "Auto_Update",
+      "dbFieldName": "Auto_Update",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Enabled",
+        "Manual hold"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldfJMjdTiYu9hSd4i1",
       "name": "Freshness",
       "dbFieldName": "Freshness",
@@ -488,21 +503,6 @@
         "Recent",
         "Historical",
         "Unknown"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldnFNqfQD3aYaxeOBq",
-      "name": "Auto_Update",
-      "dbFieldName": "Auto_Update",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Enabled",
-        "Manual hold"
       ],
       "cellValueType": "string",
       "isLookup": null,

@@ -5,6 +5,22 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblofdGiTc9AGeElKc2\"",
   "fields": [
     {
+      "id": "fldkA91fDrEC0cKgO6J",
+      "name": "Access Check",
+      "dbFieldName": "Access_Check",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Reachable",
+        "Access restricted",
+        "Unavailable"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldbp3ws1G3p7lqMDZI",
       "name": "HTTP Status",
       "dbFieldName": "HTTP_Status",
@@ -242,22 +258,6 @@
         "Official page reviewed",
         "Official directory and page",
         "Linked from official website"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldkA91fDrEC0cKgO6J",
-      "name": "Access Check",
-      "dbFieldName": "Access_Check",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Reachable",
-        "Access restricted",
-        "Unavailable"
       ],
       "cellValueType": "string",
       "isLookup": null,

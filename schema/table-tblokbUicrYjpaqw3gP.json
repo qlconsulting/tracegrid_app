@@ -5,102 +5,6 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblokbUicrYjpaqw3gP\"",
   "fields": [
     {
-      "id": "fldwzCSOcmZJgbZW0mY",
-      "name": "Document Title",
-      "dbFieldName": "Document_Title",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fld5oNCK4TcefXf2HO6",
-      "name": "Country Code",
-      "dbFieldName": "Country_Code",
-      "type": "singleLineText",
-      "description": "Three-letter ISO 3166-1 code; XKS is used for Kosovo.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldtQvSr1SE2QMjZWwp",
-      "name": "Military Doctrine",
-      "dbFieldName": "Military_Doctrine",
-      "type": "longText",
-      "description": "Military Doctrine references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldnnBaSMIgK29Onl6Y",
-      "name": "Foreign Affairs",
-      "dbFieldName": "Foreign_Affairs",
-      "type": "longText",
-      "description": "Foreign Affairs references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldFIy9caZq7rGcoI1V",
-      "name": "Academic Research",
-      "dbFieldName": "Academic_Research",
-      "type": "longText",
-      "description": "Academic Research references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldDzZxAQtuJUzAZVV0",
-      "name": "Intelligence",
-      "dbFieldName": "Intelligence",
-      "type": "longText",
-      "description": "Intelligence references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fld3bJEIaGUooawwXe3",
-      "name": "National Security",
-      "dbFieldName": "National_Security",
-      "type": "longText",
-      "description": "National Security references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldsqTArKUits3zEh7S",
-      "name": "Law and Regulation",
-      "dbFieldName": "Law_and_Regulation",
-      "type": "longText",
-      "description": "Law and Regulation references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldw8gXxyjcHpK8lOnF",
       "name": "Governance",
       "dbFieldName": "Governance",
@@ -215,18 +119,6 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fld1DNhDIXrLn9pN4Lw",
-      "name": "Attachments",
-      "dbFieldName": "Attachments",
-      "type": "attachment",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": true
-    },
-    {
       "id": "fldnc0TjQt1HN6YKMVt",
       "name": "Research Notes",
       "dbFieldName": "Research_Notes",
@@ -255,6 +147,54 @@
       "isMultipleCellValue": false
     },
     {
+      "id": "fldwzCSOcmZJgbZW0mY",
+      "name": "Document Title",
+      "dbFieldName": "Document_Title",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld5oNCK4TcefXf2HO6",
+      "name": "Country Code",
+      "dbFieldName": "Country_Code",
+      "type": "singleLineText",
+      "description": "Three-letter ISO 3166-1 code; XKS is used for Kosovo.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldtQvSr1SE2QMjZWwp",
+      "name": "Military Doctrine",
+      "dbFieldName": "Military_Doctrine",
+      "type": "longText",
+      "description": "Military Doctrine references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldnnBaSMIgK29Onl6Y",
+      "name": "Foreign Affairs",
+      "dbFieldName": "Foreign_Affairs",
+      "type": "longText",
+      "description": "Foreign Affairs references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldF3IHAdjYuJLAdUTw",
       "name": "Reference Type",
       "dbFieldName": "Reference_Type",
@@ -273,6 +213,66 @@
       "isLookup": null,
       "isComputed": null,
       "isMultipleCellValue": false
+    },
+    {
+      "id": "fldFIy9caZq7rGcoI1V",
+      "name": "Academic Research",
+      "dbFieldName": "Academic_Research",
+      "type": "longText",
+      "description": "Academic Research references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldDzZxAQtuJUzAZVV0",
+      "name": "Intelligence",
+      "dbFieldName": "Intelligence",
+      "type": "longText",
+      "description": "Intelligence references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld3bJEIaGUooawwXe3",
+      "name": "National Security",
+      "dbFieldName": "National_Security",
+      "type": "longText",
+      "description": "National Security references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldsqTArKUits3zEh7S",
+      "name": "Law and Regulation",
+      "dbFieldName": "Law_and_Regulation",
+      "type": "longText",
+      "description": "Law and Regulation references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld1DNhDIXrLn9pN4Lw",
+      "name": "Attachments",
+      "dbFieldName": "Attachments",
+      "type": "attachment",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": true
     }
   ]
 }

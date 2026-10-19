@@ -5,42 +5,6 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblwn9gEpQxHecmYbDo\"",
   "fields": [
     {
-      "id": "fldvDGpIfdjchQwbLHg",
-      "name": "Research Notes",
-      "dbFieldName": "Research_Notes",
-      "type": "longText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldeUSSvz6C9313JY2j",
-      "name": "Document Title",
-      "dbFieldName": "Document_Title",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldIEDHauejkdL6cR21",
-      "name": "Organization Code",
-      "dbFieldName": "Organization_Code",
-      "type": "singleLineText",
-      "description": "Organization acronym or local directory identifier; not a country code.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldPRguU71Z2tWNkmuo",
       "name": "Military Doctrine",
       "dbFieldName": "Military_Doctrine",
@@ -215,9 +179,21 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fldP3TAl09L31LaiOGg",
-      "name": "Document Hash/Version",
-      "dbFieldName": "Document_Hash_Version",
+      "id": "fldvDGpIfdjchQwbLHg",
+      "name": "Research Notes",
+      "dbFieldName": "Research_Notes",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldeUSSvz6C9313JY2j",
+      "name": "Document Title",
+      "dbFieldName": "Document_Title",
       "type": "singleLineText",
       "description": null,
       "options": {},
@@ -227,28 +203,12 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fldDNe0qfwvX0hnrlFB",
-      "name": "Attachments",
-      "dbFieldName": "Attachments",
-      "type": "attachment",
-      "description": null,
+      "id": "fldIEDHauejkdL6cR21",
+      "name": "Organization Code",
+      "dbFieldName": "Organization_Code",
+      "type": "singleLineText",
+      "description": "Organization acronym or local directory identifier; not a country code.",
       "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": true
-    },
-    {
-      "id": "fldWh1z1b9ZkY7d5ptt",
-      "name": "Operational Status",
-      "dbFieldName": "Operational_Status",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Under Review",
-        "Active Baseline",
-        "Superseded"
-      ],
       "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,
@@ -374,44 +334,12 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fld5LZGJGAeAfXj4V0P",
-      "name": "Publication Status",
-      "dbFieldName": "Publication_Status",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Current",
-        "Superseded",
-        "Unconfirmed"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fld6SkZCYURQGj0bg8N",
       "name": "Official Landing URL",
       "dbFieldName": "Official_Landing_URL",
       "type": "singleLineText",
       "description": null,
       "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fld30Ra6isyIbD0qeNw",
-      "name": "Domain Tag",
-      "dbFieldName": "Domain_Tag",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Intelligence",
-        "Information",
-        "Both"
-      ],
       "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,
@@ -443,6 +371,78 @@
         }
       },
       "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldP3TAl09L31LaiOGg",
+      "name": "Document Hash/Version",
+      "dbFieldName": "Document_Hash_Version",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldDNe0qfwvX0hnrlFB",
+      "name": "Attachments",
+      "dbFieldName": "Attachments",
+      "type": "attachment",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": true
+    },
+    {
+      "id": "fldWh1z1b9ZkY7d5ptt",
+      "name": "Operational Status",
+      "dbFieldName": "Operational_Status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Under Review",
+        "Active Baseline",
+        "Superseded"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld5LZGJGAeAfXj4V0P",
+      "name": "Publication Status",
+      "dbFieldName": "Publication_Status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Current",
+        "Superseded",
+        "Unconfirmed"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld30Ra6isyIbD0qeNw",
+      "name": "Domain Tag",
+      "dbFieldName": "Domain_Tag",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Intelligence",
+        "Information",
+        "Both"
+      ],
+      "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,
       "isMultipleCellValue": false

@@ -5,120 +5,6 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblE4v1QTLKYYICtLET\"",
   "fields": [
     {
-      "id": "fld1XZN84n0HcW3tdxm",
-      "name": "Functional Category",
-      "dbFieldName": "Functional_Category",
-      "type": "singleLineText",
-      "description": "Comparison category; does not replace the institution’s official title.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fld66DIQigLn9oRvBMa",
-      "name": "Official Entity Name",
-      "dbFieldName": "Official_Entity_Name",
-      "type": "singleLineText",
-      "description": "Full institution name as stated on the verified official page; preserve the country’s own nomenclature.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldxzHmpZqExnJC8BoJ",
-      "name": "Directory Entity Name",
-      "dbFieldName": "Directory_Entity_Name",
-      "type": "singleLineText",
-      "description": "Institution name used by the source directory; retained to expose naming differences.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldhIoZwlFgmPqd0wKV",
-      "name": "Country / Organization",
-      "dbFieldName": "Country_Organization",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldVGcuvFlNLhCYA66Z",
-      "name": "Entity Code",
-      "dbFieldName": "Entity_Code",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldVfSxTxFIhKUkyM8W",
-      "name": "Verified URL",
-      "dbFieldName": "Verified_URL",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldPOECPN2vuhBL2gVf",
-      "name": "Official Attribution URL",
-      "dbFieldName": "Official_Attribution_URL",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldFaWDUE4eqmchfSqo",
-      "name": "Attribution Evidence",
-      "dbFieldName": "Attribution_Evidence",
-      "type": "longText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldrSVV0i8xbf0pSc54",
-      "name": "Verified At",
-      "dbFieldName": "Verified_At",
-      "type": "date",
-      "description": null,
-      "options": {
-        "formatting": {
-          "date": "YYYY-MM-DD",
-          "time": "None",
-          "timeZone": "America/Los_Angeles"
-        }
-      },
-      "cellValueType": "dateTime",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldedZWkXmeqLUutUNR",
       "name": "HTTP Status",
       "dbFieldName": "HTTP_Status",
@@ -228,6 +114,120 @@
         "Other"
       ],
       "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld1XZN84n0HcW3tdxm",
+      "name": "Functional Category",
+      "dbFieldName": "Functional_Category",
+      "type": "singleLineText",
+      "description": "Comparison category; does not replace the institution’s official title.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld66DIQigLn9oRvBMa",
+      "name": "Official Entity Name",
+      "dbFieldName": "Official_Entity_Name",
+      "type": "singleLineText",
+      "description": "Full institution name as stated on the verified official page; preserve the country’s own nomenclature.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldxzHmpZqExnJC8BoJ",
+      "name": "Directory Entity Name",
+      "dbFieldName": "Directory_Entity_Name",
+      "type": "singleLineText",
+      "description": "Institution name used by the source directory; retained to expose naming differences.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldhIoZwlFgmPqd0wKV",
+      "name": "Country / Organization",
+      "dbFieldName": "Country_Organization",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldVGcuvFlNLhCYA66Z",
+      "name": "Entity Code",
+      "dbFieldName": "Entity_Code",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldVfSxTxFIhKUkyM8W",
+      "name": "Verified URL",
+      "dbFieldName": "Verified_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldPOECPN2vuhBL2gVf",
+      "name": "Official Attribution URL",
+      "dbFieldName": "Official_Attribution_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldFaWDUE4eqmchfSqo",
+      "name": "Attribution Evidence",
+      "dbFieldName": "Attribution_Evidence",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldrSVV0i8xbf0pSc54",
+      "name": "Verified At",
+      "dbFieldName": "Verified_At",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
       "isLookup": null,
       "isComputed": null,
       "isMultipleCellValue": false

@@ -1,0 +1,166 @@
+{
+  "id": "tbl0coGg0FtrIPBM84M",
+  "name": "Comoros — Open Source Repositories",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tbl0coGg0FtrIPBM84M\"",
+  "fields": [
+    {
+      "id": "fldglbhNUcGeRRXibfV",
+      "name": "Repo Type",
+      "dbFieldName": "Repo_Type",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "News aggregator",
+        "Government portal",
+        "Social media archive",
+        "Open dataset",
+        "Forum / community",
+        "Leak / paste site",
+        "Academic / research",
+        "NGO / watchdog",
+        "Corporate registry",
+        "Geospatial / imagery",
+        "Media outlet",
+        "Other"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldrAlq7LaQvfs4uiS8",
+      "name": "Repository Name",
+      "dbFieldName": "Repository_Name",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldgnIXrLB6sWDP4owy",
+      "name": "URL",
+      "dbFieldName": "URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldPiN52GGW8wBkN021",
+      "name": "Coverage Focus",
+      "dbFieldName": "Coverage_Focus",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldx9aEd7FfyFJh3S5s",
+      "name": "Language",
+      "dbFieldName": "Language",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldFhBWXx2bPFWYnkCA",
+      "name": "Update Cadence",
+      "dbFieldName": "Update_Cadence",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldAo8mDhecfayo3F0S",
+      "name": "Reliability Note",
+      "dbFieldName": "Reliability_Note",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldx1U1LWibdw8Zys4Z",
+      "name": "Enabled",
+      "dbFieldName": "Enabled",
+      "type": "checkbox",
+      "description": null,
+      "options": {},
+      "cellValueType": "boolean",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldNnv73vBWoew8aTKV",
+      "name": "Last Checked",
+      "dbFieldName": "Last_Checked",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "utc"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldWWXYefiM9zX4nPQA",
+      "name": "Notes",
+      "dbFieldName": "Notes",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldaBMQHnq9xqCl4C1T",
+      "name": "Access Method",
+      "dbFieldName": "Access_Method",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Open web",
+        "RSS / feed",
+        "API",
+        "Scrape",
+        "Login required",
+        "Paid / subscription"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

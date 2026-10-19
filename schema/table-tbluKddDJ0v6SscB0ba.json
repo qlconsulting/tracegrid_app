@@ -5,6 +5,22 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tbluKddDJ0v6SscB0ba\"",
   "fields": [
     {
+      "id": "fldk1166lSLqc5jtfrp",
+      "name": "Access Check",
+      "dbFieldName": "Access_Check",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Reachable",
+        "Access restricted",
+        "Unavailable"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldgAABOd8mEgWjoYZ6",
       "name": "Official Entity Name",
       "dbFieldName": "Official_Entity_Name",
@@ -242,22 +258,6 @@
         "Official page reviewed",
         "Official directory and page",
         "Linked from official website"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldk1166lSLqc5jtfrp",
-      "name": "Access Check",
-      "dbFieldName": "Access_Check",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Reachable",
-        "Access restricted",
-        "Unavailable"
       ],
       "cellValueType": "string",
       "isLookup": null,

@@ -5,6 +5,18 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tbloSuDVMySlhmjdxFM\"",
   "fields": [
     {
+      "id": "fldSRS47I7c8Uo6eUqm",
+      "name": "Official Page Title",
+      "dbFieldName": "Official_Page_Title",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldhpGJdInPd779ncqu",
       "name": "Name Evidence",
       "dbFieldName": "Name_Evidence",
@@ -183,18 +195,6 @@
       "id": "fldPCZmHRGlOCDIPMq4",
       "name": "Resolved URL",
       "dbFieldName": "Resolved_URL",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldSRS47I7c8Uo6eUqm",
-      "name": "Official Page Title",
-      "dbFieldName": "Official_Page_Title",
       "type": "singleLineText",
       "description": null,
       "options": {},

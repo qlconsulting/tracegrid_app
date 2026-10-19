@@ -5,18 +5,6 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblP5EFQqgGvFgvuVAT\"",
   "fields": [
     {
-      "id": "fldpcpNTbBsDMh26GT8",
-      "name": "Document Title",
-      "dbFieldName": "Document_Title",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldWUoizuoC6yJBI931",
       "name": "Organization Code",
       "dbFieldName": "Organization_Code",
@@ -206,6 +194,18 @@
       "id": "fldR5ZDgXQq3E03Oe05",
       "name": "Document Hash/Version",
       "dbFieldName": "Document_Hash_Version",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldpcpNTbBsDMh26GT8",
+      "name": "Document Title",
+      "dbFieldName": "Document_Title",
       "type": "singleLineText",
       "description": null,
       "options": {},

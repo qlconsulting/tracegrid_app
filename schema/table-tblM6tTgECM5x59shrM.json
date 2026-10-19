@@ -5,6 +5,35 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblM6tTgECM5x59shrM\"",
   "fields": [
     {
+      "id": "fldu3hgLGedsmyWLGxG",
+      "name": "Platform",
+      "dbFieldName": "Platform",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Website",
+        "X",
+        "Facebook",
+        "Instagram",
+        "YouTube",
+        "LinkedIn",
+        "TikTok",
+        "Telegram",
+        "WhatsApp",
+        "Threads",
+        "Bluesky",
+        "Mastodon",
+        "Flickr",
+        "Weibo",
+        "VK",
+        "Other"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldaA4BxHzGW5Ti4N7r",
       "name": "Official Entity Name",
       "dbFieldName": "Official_Entity_Name",
@@ -139,6 +168,18 @@
       "isMultipleCellValue": false
     },
     {
+      "id": "fldi3f2n1wYVtIFaDi1",
+      "name": "Resolved URL",
+      "dbFieldName": "Resolved_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldQO43mHzLm0yPg6LB",
       "name": "HTTP Status",
       "dbFieldName": "HTTP_Status",
@@ -151,18 +192,6 @@
         }
       },
       "cellValueType": "number",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldi3f2n1wYVtIFaDi1",
-      "name": "Resolved URL",
-      "dbFieldName": "Resolved_URL",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,
       "isMultipleCellValue": false
@@ -198,35 +227,6 @@
       "type": "longText",
       "description": null,
       "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldu3hgLGedsmyWLGxG",
-      "name": "Platform",
-      "dbFieldName": "Platform",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Website",
-        "X",
-        "Facebook",
-        "Instagram",
-        "YouTube",
-        "LinkedIn",
-        "TikTok",
-        "Telegram",
-        "WhatsApp",
-        "Threads",
-        "Bluesky",
-        "Mastodon",
-        "Flickr",
-        "Weibo",
-        "VK",
-        "Other"
-      ],
       "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,

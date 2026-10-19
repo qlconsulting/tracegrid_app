@@ -5,6 +5,87 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblev1bSfXUq0OktiSL\"",
   "fields": [
     {
+      "id": "fldxl7CnY5KQHuHE5Ec",
+      "name": "Entity Type",
+      "dbFieldName": "Entity_Type",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Government Portal",
+        "Cabinet Directory",
+        "Ministry or Department",
+        "Government Agency",
+        "Alliance or Organization",
+        "Organization Body",
+        "Territory Administration"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldEXpAqxIQaIIA8Zu9",
+      "name": "Platform",
+      "dbFieldName": "Platform",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Website",
+        "X",
+        "Facebook",
+        "Instagram",
+        "YouTube",
+        "LinkedIn",
+        "TikTok",
+        "Telegram",
+        "WhatsApp",
+        "Threads",
+        "Bluesky",
+        "Mastodon",
+        "Flickr",
+        "Weibo",
+        "VK",
+        "Other"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldImINwWa0IGRT0bcS",
+      "name": "Verification Method",
+      "dbFieldName": "Verification_Method",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Official page reviewed",
+        "Official directory and page",
+        "Linked from official website"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldHtrG2UHqa0Cn6veW",
+      "name": "Access Check",
+      "dbFieldName": "Access_Check",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Reachable",
+        "Access restricted",
+        "Unavailable"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldgMpX7B7ajraxBz5p",
       "name": "Official Entity Name",
       "dbFieldName": "Official_Entity_Name",
@@ -178,87 +259,6 @@
       "type": "longText",
       "description": null,
       "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldxl7CnY5KQHuHE5Ec",
-      "name": "Entity Type",
-      "dbFieldName": "Entity_Type",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Government Portal",
-        "Cabinet Directory",
-        "Ministry or Department",
-        "Government Agency",
-        "Alliance or Organization",
-        "Organization Body",
-        "Territory Administration"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldEXpAqxIQaIIA8Zu9",
-      "name": "Platform",
-      "dbFieldName": "Platform",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Website",
-        "X",
-        "Facebook",
-        "Instagram",
-        "YouTube",
-        "LinkedIn",
-        "TikTok",
-        "Telegram",
-        "WhatsApp",
-        "Threads",
-        "Bluesky",
-        "Mastodon",
-        "Flickr",
-        "Weibo",
-        "VK",
-        "Other"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldImINwWa0IGRT0bcS",
-      "name": "Verification Method",
-      "dbFieldName": "Verification_Method",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Official page reviewed",
-        "Official directory and page",
-        "Linked from official website"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldHtrG2UHqa0Cn6veW",
-      "name": "Access Check",
-      "dbFieldName": "Access_Check",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Reachable",
-        "Access restricted",
-        "Unavailable"
-      ],
       "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,

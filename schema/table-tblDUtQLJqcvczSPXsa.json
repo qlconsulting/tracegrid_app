@@ -5,6 +5,124 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblDUtQLJqcvczSPXsa\"",
   "fields": [
     {
+      "id": "fldZ0TMQeaqkVdiNHxd",
+      "name": "Infrastructure",
+      "dbFieldName": "Infrastructure",
+      "type": "longText",
+      "description": "Infrastructure references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldSZrzWv29dpS7N3KC",
+      "name": "Cyber and Information",
+      "dbFieldName": "Cyber_and_Information",
+      "type": "longText",
+      "description": "Cyber and Information references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld3QHMB0BGv4X7L0gx",
+      "name": "Public Safety",
+      "dbFieldName": "Public_Safety",
+      "type": "longText",
+      "description": "Public Safety references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldJ0KlDl7VfVLk4p2B",
+      "name": "Publication Date",
+      "dbFieldName": "Publication_Date",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldTWM1AYcIfmHGTUwM",
+      "name": "Reference URL / Source Link",
+      "dbFieldName": "Reference_URL_Source_Link",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld8HjueoqW8Cx9yBYt",
+      "name": "Document Hash/Version",
+      "dbFieldName": "Document_Hash_Version",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldcq23vwJaUBL9NB7M",
+      "name": "Attachments",
+      "dbFieldName": "Attachments",
+      "type": "attachment",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": true
+    },
+    {
+      "id": "fldluphYmcNfy0sWtRQ",
+      "name": "Research Notes",
+      "dbFieldName": "Research_Notes",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldGkLmvaMiTjdOKvrl",
+      "name": "Operational Status",
+      "dbFieldName": "Operational_Status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Under Review",
+        "Active Baseline",
+        "Superseded"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldB28sesMt6dN5DqLS",
       "name": "Document Title",
       "dbFieldName": "Document_Title",
@@ -125,130 +243,12 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fldZ0TMQeaqkVdiNHxd",
-      "name": "Infrastructure",
-      "dbFieldName": "Infrastructure",
-      "type": "longText",
-      "description": "Infrastructure references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldSZrzWv29dpS7N3KC",
-      "name": "Cyber and Information",
-      "dbFieldName": "Cyber_and_Information",
-      "type": "longText",
-      "description": "Cyber and Information references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fld3QHMB0BGv4X7L0gx",
-      "name": "Public Safety",
-      "dbFieldName": "Public_Safety",
-      "type": "longText",
-      "description": "Public Safety references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldlsl5P1pMohQvzMKU",
       "name": "Issuing Organization",
       "dbFieldName": "Issuing_Organization",
       "type": "singleLineText",
       "description": null,
       "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldJ0KlDl7VfVLk4p2B",
-      "name": "Publication Date",
-      "dbFieldName": "Publication_Date",
-      "type": "date",
-      "description": null,
-      "options": {
-        "formatting": {
-          "date": "YYYY-MM-DD",
-          "time": "None",
-          "timeZone": "America/Los_Angeles"
-        }
-      },
-      "cellValueType": "dateTime",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldTWM1AYcIfmHGTUwM",
-      "name": "Reference URL / Source Link",
-      "dbFieldName": "Reference_URL_Source_Link",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fld8HjueoqW8Cx9yBYt",
-      "name": "Document Hash/Version",
-      "dbFieldName": "Document_Hash_Version",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldcq23vwJaUBL9NB7M",
-      "name": "Attachments",
-      "dbFieldName": "Attachments",
-      "type": "attachment",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": true
-    },
-    {
-      "id": "fldluphYmcNfy0sWtRQ",
-      "name": "Research Notes",
-      "dbFieldName": "Research_Notes",
-      "type": "longText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldGkLmvaMiTjdOKvrl",
-      "name": "Operational Status",
-      "dbFieldName": "Operational_Status",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Under Review",
-        "Active Baseline",
-        "Superseded"
-      ],
       "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,

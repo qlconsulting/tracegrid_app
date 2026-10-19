@@ -1,0 +1,104 @@
+{
+  "id": "tblk6EW2pWkfdz7z3s8",
+  "name": "GRIDLOCK Agents",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblk6EW2pWkfdz7z3s8\"",
+  "fields": [
+    {
+      "id": "fldjyC9guhuTUxpNJmZ",
+      "name": "Agent ID",
+      "dbFieldName": "Agent_ID",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld7ahTp9zllfvrs0cq",
+      "name": "Lane",
+      "dbFieldName": "Lane",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldd0RoRiFXP7H9DUuw",
+      "name": "Use Case / Capabilities",
+      "dbFieldName": "Use_Case_Capabilities",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldth9wryqIb04yRmkE",
+      "name": "Functional Capabilities",
+      "dbFieldName": "Functional_Capabilities",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldEj9CZxSFOIeUQKUh",
+      "name": "Base LLM",
+      "dbFieldName": "Base_LLM",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldMSdrEoHkgWL1RJrv",
+      "name": "Primary API",
+      "dbFieldName": "Primary_API",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldpbIlQTPN0tDhFGh2",
+      "name": "Allowed Tools",
+      "dbFieldName": "Allowed_Tools",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldL8hyssPJz2NRqmVq",
+      "name": "Allowed Tables",
+      "dbFieldName": "Allowed_Tables",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

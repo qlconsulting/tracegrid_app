@@ -5,6 +5,83 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblfmJU6br6ujt4t2ah\"",
   "fields": [
     {
+      "id": "flde3IJKsy2mmYlaWfY",
+      "name": "Additional_Sources_JSON",
+      "dbFieldName": "Additional_Sources_JSON",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld0jVHsyXQjANOmnaf",
+      "name": "Schema_Version",
+      "dbFieldName": "Schema_Version",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldIpeWrNPpgZro20Fq",
+      "name": "Evidence_Status",
+      "dbFieldName": "Evidence_Status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Official statistics",
+        "Official publisher index",
+        "Derived official data",
+        "Corroborated",
+        "Awaiting official evidence",
+        "Methodology required",
+        "Source inaccessible",
+        "Conflicting evidence",
+        "Not applicable"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldRcqfepcSclgiK2n3",
+      "name": "Freshness",
+      "dbFieldName": "Freshness",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Recent",
+        "Historical",
+        "Unknown"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldZ6Lkqe2nE8W1lOOS",
+      "name": "Auto_Update",
+      "dbFieldName": "Auto_Update",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Enabled",
+        "Manual hold"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldbEY4g3rGYxbzGP3J",
       "name": "Metric_Key",
       "dbFieldName": "Metric_Key",
@@ -230,24 +307,6 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fldQegesClxS1jOym2V",
-      "name": "Last_Checked_At",
-      "dbFieldName": "Last_Checked_At",
-      "type": "date",
-      "description": null,
-      "options": {
-        "formatting": {
-          "date": "YYYY-MM-DD",
-          "time": "None",
-          "timeZone": "America/Los_Angeles"
-        }
-      },
-      "cellValueType": "dateTime",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldNCQV4RQ58qiuTNIW",
       "name": "Data_Age_Years",
       "dbFieldName": "Data_Age_Years",
@@ -289,6 +348,24 @@
       "isMultipleCellValue": false
     },
     {
+      "id": "fldQegesClxS1jOym2V",
+      "name": "Last_Checked_At",
+      "dbFieldName": "Last_Checked_At",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldG6mEa62urGNcrnjv",
       "name": "Country_Core_Record_URL",
       "dbFieldName": "Country_Core_Record_URL",
@@ -317,30 +394,6 @@
       "name": "Source_Excerpt",
       "dbFieldName": "Source_Excerpt",
       "type": "longText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "flde3IJKsy2mmYlaWfY",
-      "name": "Additional_Sources_JSON",
-      "dbFieldName": "Additional_Sources_JSON",
-      "type": "longText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fld0jVHsyXQjANOmnaf",
-      "name": "Schema_Version",
-      "dbFieldName": "Schema_Version",
-      "type": "singleLineText",
       "description": null,
       "options": {},
       "cellValueType": "string",
@@ -439,28 +492,6 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fldIpeWrNPpgZro20Fq",
-      "name": "Evidence_Status",
-      "dbFieldName": "Evidence_Status",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Official statistics",
-        "Official publisher index",
-        "Derived official data",
-        "Corroborated",
-        "Awaiting official evidence",
-        "Methodology required",
-        "Source inaccessible",
-        "Conflicting evidence",
-        "Not applicable"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "flds3LlliJ35dfXiLGG",
       "name": "Value_Kind",
       "dbFieldName": "Value_Kind",
@@ -472,37 +503,6 @@
         "Modelled estimate",
         "Derived",
         "Unknown"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldRcqfepcSclgiK2n3",
-      "name": "Freshness",
-      "dbFieldName": "Freshness",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Recent",
-        "Historical",
-        "Unknown"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldZ6Lkqe2nE8W1lOOS",
-      "name": "Auto_Update",
-      "dbFieldName": "Auto_Update",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Enabled",
-        "Manual hold"
       ],
       "cellValueType": "string",
       "isLookup": null,

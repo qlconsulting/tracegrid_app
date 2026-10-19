@@ -5,6 +5,22 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblDUzQMmTO9fJkifGC\"",
   "fields": [
     {
+      "id": "fldH51pNOVUCtNGCeJa",
+      "name": "Freshness",
+      "dbFieldName": "Freshness",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Recent",
+        "Historical",
+        "Unknown"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "flddNFii3hqAbo2eRXT",
       "name": "Source_Excerpt",
       "dbFieldName": "Source_Excerpt",
@@ -471,22 +487,6 @@
         "Estimate",
         "Modelled estimate",
         "Derived",
-        "Unknown"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldH51pNOVUCtNGCeJa",
-      "name": "Freshness",
-      "dbFieldName": "Freshness",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Recent",
-        "Historical",
         "Unknown"
       ],
       "cellValueType": "string",

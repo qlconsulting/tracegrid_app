@@ -5,6 +5,22 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblExHYGGB1IlFFOWtI\"",
   "fields": [
     {
+      "id": "flduzqnYDQ2DZpeRTjo",
+      "name": "Verification Method",
+      "dbFieldName": "Verification_Method",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Official page reviewed",
+        "Official directory and page",
+        "Linked from official website"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fld9D8WhDuR9qFD791I",
       "name": "Functional Category",
       "dbFieldName": "Functional_Category",
@@ -226,22 +242,6 @@
         "Weibo",
         "VK",
         "Other"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "flduzqnYDQ2DZpeRTjo",
-      "name": "Verification Method",
-      "dbFieldName": "Verification_Method",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Official page reviewed",
-        "Official directory and page",
-        "Linked from official website"
       ],
       "cellValueType": "string",
       "isLookup": null,

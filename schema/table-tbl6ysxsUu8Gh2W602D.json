@@ -1,0 +1,166 @@
+{
+  "id": "tbl6ysxsUu8Gh2W602D",
+  "name": "Armenia — Open Source Repositories",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tbl6ysxsUu8Gh2W602D\"",
+  "fields": [
+    {
+      "id": "fld3SuyvwdGMOSXdQqr",
+      "name": "URL",
+      "dbFieldName": "URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldGn5w7LUViG4qrKey",
+      "name": "Coverage Focus",
+      "dbFieldName": "Coverage_Focus",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldjI32ddMn1EWqtpEe",
+      "name": "Language",
+      "dbFieldName": "Language",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldKQ02Q5d25irM32up",
+      "name": "Repo Type",
+      "dbFieldName": "Repo_Type",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "News aggregator",
+        "Government portal",
+        "Social media archive",
+        "Open dataset",
+        "Forum / community",
+        "Leak / paste site",
+        "Academic / research",
+        "NGO / watchdog",
+        "Corporate registry",
+        "Geospatial / imagery",
+        "Media outlet",
+        "Other"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldg4mOTTt1xFNNY0wb",
+      "name": "Access Method",
+      "dbFieldName": "Access_Method",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Open web",
+        "RSS / feed",
+        "API",
+        "Scrape",
+        "Login required",
+        "Paid / subscription"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldMraEjhKv8HESDa2f",
+      "name": "Update Cadence",
+      "dbFieldName": "Update_Cadence",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldLQvaSgj3BzYNNvoP",
+      "name": "Repository Name",
+      "dbFieldName": "Repository_Name",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldx1hTs5NjKfC4q9nB",
+      "name": "Reliability Note",
+      "dbFieldName": "Reliability_Note",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "flduSo6kbf9rIDxzoIn",
+      "name": "Enabled",
+      "dbFieldName": "Enabled",
+      "type": "checkbox",
+      "description": null,
+      "options": {},
+      "cellValueType": "boolean",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldgqN2IJsjyKGifmkC",
+      "name": "Last Checked",
+      "dbFieldName": "Last_Checked",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "utc"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld7ulrzbxXodhbI78w",
+      "name": "Notes",
+      "dbFieldName": "Notes",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

@@ -5,54 +5,6 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblN1vfwiQtRul4G6HN\"",
   "fields": [
     {
-      "id": "fldCvegz1P5iBVjCCvT",
-      "name": "Document Title",
-      "dbFieldName": "Document_Title",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fld99qvL7xrjkcrS0pJ",
-      "name": "Country Code",
-      "dbFieldName": "Country_Code",
-      "type": "singleLineText",
-      "description": "Three-letter ISO 3166-1 code; XKS is used for Kosovo.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldk73ipb7GAkh5im6w",
-      "name": "Military Doctrine",
-      "dbFieldName": "Military_Doctrine",
-      "type": "longText",
-      "description": "Military Doctrine references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldrcQmnrP3lyEQLcrV",
-      "name": "Foreign Affairs",
-      "dbFieldName": "Foreign_Affairs",
-      "type": "longText",
-      "description": "Foreign Affairs references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldiSVi6vd9X5fKDbsO",
       "name": "Academic Research",
       "dbFieldName": "Academic_Research",
@@ -243,6 +195,188 @@
       "isMultipleCellValue": false
     },
     {
+      "id": "fldHkcQ99pcaEM4fJjL",
+      "name": "Source Used",
+      "dbFieldName": "Source_Used",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldCkjEQA3xjmWU1qKv",
+      "name": "Date Retrieved",
+      "dbFieldName": "Date_Retrieved",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldK5oUnksrZh6yXqIq",
+      "name": "Change Number",
+      "dbFieldName": "Change_Number",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldZ2tcWZGp1nsl0ozo",
+      "name": "Supersedes / Superseded By",
+      "dbFieldName": "Supersedes_Superseded_By",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldI7KuVEGLgmElBb57",
+      "name": "Distribution Statement",
+      "dbFieldName": "Distribution_Statement",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld0e4BiNxl2TWuzbQv",
+      "name": "Domain Tag",
+      "dbFieldName": "Domain_Tag",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Intelligence",
+        "Information",
+        "Both"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld6WHhQHWTDqneYTVB",
+      "name": "Topic Tags",
+      "dbFieldName": "Topic_Tags",
+      "type": "multipleSelect",
+      "description": null,
+      "options": [
+        "Analysis",
+        "Analytic Standards",
+        "Sourcing",
+        "OSINT",
+        "Dissemination",
+        "Strategic Communications",
+        "Information Operations",
+        "Structured Analytic Techniques",
+        "Cognitive Bias",
+        "Alternative Analysis",
+        "Analysis of Competing Hypotheses",
+        "GEOINT",
+        "Imagery Intelligence",
+        "Geospatial Information",
+        "Tradecraft",
+        "Governance"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": true
+    },
+    {
+      "id": "fldL8V3nGCrrZongxTY",
+      "name": "Reference Type",
+      "dbFieldName": "Reference_Type",
+      "type": "singleSelect",
+      "description": "Publication type, separate from subject domains. Doctrine: formally issued or adopted doctrine/manuals. Literature: books, scholarly articles and research studies. White Papers: documents explicitly published as white papers. Training Slides: instructional presentations. Intelligence Reports: intelligence assessments or reporting products. Uncertain documents remain Needs Classification; navigation entries use Directory Links. Policy: official directives such as ODNI ICDs. Tradecraft: analytic methods and professional guidance, including CIA CSI Primer and Heuer; not a claim of binding policy. Agency Doctrine: formally issued agency/community doctrine, including NGA/NSG GEOINT doctrine. Studies in Intelligence articles are reference material (Literature), not doctrine.",
+      "options": [
+        "Doctrine",
+        "Literature",
+        "White Papers",
+        "Training Slides",
+        "Intelligence Reports",
+        "Needs Classification",
+        "Directory Links",
+        "Policy",
+        "Tradecraft",
+        "Agency Doctrine"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldCvegz1P5iBVjCCvT",
+      "name": "Document Title",
+      "dbFieldName": "Document_Title",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld99qvL7xrjkcrS0pJ",
+      "name": "Country Code",
+      "dbFieldName": "Country_Code",
+      "type": "singleLineText",
+      "description": "Three-letter ISO 3166-1 code; XKS is used for Kosovo.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldk73ipb7GAkh5im6w",
+      "name": "Military Doctrine",
+      "dbFieldName": "Military_Doctrine",
+      "type": "longText",
+      "description": "Military Doctrine references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldrcQmnrP3lyEQLcrV",
+      "name": "Foreign Affairs",
+      "dbFieldName": "Foreign_Affairs",
+      "type": "longText",
+      "description": "Foreign Affairs references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldo6YxbaIyphQd7Gbz",
       "name": "Research Notes",
       "dbFieldName": "Research_Notes",
@@ -303,36 +437,6 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fldHkcQ99pcaEM4fJjL",
-      "name": "Source Used",
-      "dbFieldName": "Source_Used",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldCkjEQA3xjmWU1qKv",
-      "name": "Date Retrieved",
-      "dbFieldName": "Date_Retrieved",
-      "type": "date",
-      "description": null,
-      "options": {
-        "formatting": {
-          "date": "YYYY-MM-DD",
-          "time": "None",
-          "timeZone": "America/Los_Angeles"
-        }
-      },
-      "cellValueType": "dateTime",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldIgec46Z9ai7vhYm5",
       "name": "Publication Number",
       "dbFieldName": "Publication_Number",
@@ -351,58 +455,6 @@
       "type": "singleLineText",
       "description": null,
       "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldK5oUnksrZh6yXqIq",
-      "name": "Change Number",
-      "dbFieldName": "Change_Number",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldZ2tcWZGp1nsl0ozo",
-      "name": "Supersedes / Superseded By",
-      "dbFieldName": "Supersedes_Superseded_By",
-      "type": "longText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldI7KuVEGLgmElBb57",
-      "name": "Distribution Statement",
-      "dbFieldName": "Distribution_Statement",
-      "type": "longText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fld0e4BiNxl2TWuzbQv",
-      "name": "Domain Tag",
-      "dbFieldName": "Domain_Tag",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Intelligence",
-        "Information",
-        "Both"
-      ],
       "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,
@@ -436,58 +488,6 @@
         "Current",
         "Superseded",
         "Unconfirmed"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fld6WHhQHWTDqneYTVB",
-      "name": "Topic Tags",
-      "dbFieldName": "Topic_Tags",
-      "type": "multipleSelect",
-      "description": null,
-      "options": [
-        "Analysis",
-        "Analytic Standards",
-        "Sourcing",
-        "OSINT",
-        "Dissemination",
-        "Strategic Communications",
-        "Information Operations",
-        "Structured Analytic Techniques",
-        "Cognitive Bias",
-        "Alternative Analysis",
-        "Analysis of Competing Hypotheses",
-        "GEOINT",
-        "Imagery Intelligence",
-        "Geospatial Information",
-        "Tradecraft",
-        "Governance"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": true
-    },
-    {
-      "id": "fldL8V3nGCrrZongxTY",
-      "name": "Reference Type",
-      "dbFieldName": "Reference_Type",
-      "type": "singleSelect",
-      "description": "Publication type, separate from subject domains. Doctrine: formally issued or adopted doctrine/manuals. Literature: books, scholarly articles and research studies. White Papers: documents explicitly published as white papers. Training Slides: instructional presentations. Intelligence Reports: intelligence assessments or reporting products. Uncertain documents remain Needs Classification; navigation entries use Directory Links. Policy: official directives such as ODNI ICDs. Tradecraft: analytic methods and professional guidance, including CIA CSI Primer and Heuer; not a claim of binding policy. Agency Doctrine: formally issued agency/community doctrine, including NGA/NSG GEOINT doctrine. Studies in Intelligence articles are reference material (Literature), not doctrine.",
-      "options": [
-        "Doctrine",
-        "Literature",
-        "White Papers",
-        "Training Slides",
-        "Intelligence Reports",
-        "Needs Classification",
-        "Directory Links",
-        "Policy",
-        "Tradecraft",
-        "Agency Doctrine"
       ],
       "cellValueType": "string",
       "isLookup": null,

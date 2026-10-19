@@ -220,6 +220,18 @@
       "isLookup": null,
       "isComputed": null,
       "isMultipleCellValue": false
+    },
+    {
+      "id": "fldFMjq1Cex4z70eiKS",
+      "name": "Functional Capabilities",
+      "dbFieldName": "Functional_Capabilities",
+      "type": "longText",
+      "description": "The GRIDLOCK functional capabilities this MCP tool enables (what an agent can DO with it), keyed to the 19 capabilities in the GRIDLOCK table. SEEDED from the tool Capability text; REFRESH in Teable as tools change. This is what lets GRIDLOCK resolve an intake input -> required capability -> the tool that provides it.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     }
   ]
 }

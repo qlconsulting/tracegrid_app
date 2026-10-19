@@ -5,6 +5,120 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblgqLbfk54p8ZAdicX\"",
   "fields": [
     {
+      "id": "fld925fjusm0l1mma5S",
+      "name": "Public Safety",
+      "dbFieldName": "Public_Safety",
+      "type": "longText",
+      "description": "Public Safety references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld6qc34t464scFt1Vp",
+      "name": "Publication Date",
+      "dbFieldName": "Publication_Date",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldgtvlxAriMdbnaCaP",
+      "name": "Reference URL / Source Link",
+      "dbFieldName": "Reference_URL_Source_Link",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldIItbOxtSDcxkBVwM",
+      "name": "Document Hash/Version",
+      "dbFieldName": "Document_Hash_Version",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld4qqADuxGTJG0LVxH",
+      "name": "Attachments",
+      "dbFieldName": "Attachments",
+      "type": "attachment",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": true
+    },
+    {
+      "id": "fldqUHqXOHGE6nLvtkx",
+      "name": "Research Notes",
+      "dbFieldName": "Research_Notes",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldi8SgsbS3tGLLUWNd",
+      "name": "Operational Status",
+      "dbFieldName": "Operational_Status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Under Review",
+        "Active Baseline",
+        "Superseded"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldwVz8QgU8TyIyOyrH",
+      "name": "Reference Type",
+      "dbFieldName": "Reference_Type",
+      "type": "singleSelect",
+      "description": "Publication type, separate from subject domains. Doctrine: formally issued or adopted doctrine/manuals. Literature: books, scholarly articles and research studies. White Papers: documents explicitly published as white papers. Training Slides: instructional presentations. Intelligence Reports: intelligence assessments or reporting products. Uncertain documents remain Needs Classification; navigation entries use Directory Links.",
+      "options": [
+        "Doctrine",
+        "Literature",
+        "White Papers",
+        "Training Slides",
+        "Intelligence Reports",
+        "Needs Classification",
+        "Directory Links"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldpwG1ujtBio9stkNx",
       "name": "Document Title",
       "dbFieldName": "Document_Title",
@@ -149,126 +263,12 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fld925fjusm0l1mma5S",
-      "name": "Public Safety",
-      "dbFieldName": "Public_Safety",
-      "type": "longText",
-      "description": "Public Safety references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldSy3RdKQM8ZvbCR3v",
       "name": "Issuing Organization",
       "dbFieldName": "Issuing_Organization",
       "type": "singleLineText",
       "description": null,
       "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fld6qc34t464scFt1Vp",
-      "name": "Publication Date",
-      "dbFieldName": "Publication_Date",
-      "type": "date",
-      "description": null,
-      "options": {
-        "formatting": {
-          "date": "YYYY-MM-DD",
-          "time": "None",
-          "timeZone": "America/Los_Angeles"
-        }
-      },
-      "cellValueType": "dateTime",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldgtvlxAriMdbnaCaP",
-      "name": "Reference URL / Source Link",
-      "dbFieldName": "Reference_URL_Source_Link",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldIItbOxtSDcxkBVwM",
-      "name": "Document Hash/Version",
-      "dbFieldName": "Document_Hash_Version",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fld4qqADuxGTJG0LVxH",
-      "name": "Attachments",
-      "dbFieldName": "Attachments",
-      "type": "attachment",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": true
-    },
-    {
-      "id": "fldqUHqXOHGE6nLvtkx",
-      "name": "Research Notes",
-      "dbFieldName": "Research_Notes",
-      "type": "longText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldi8SgsbS3tGLLUWNd",
-      "name": "Operational Status",
-      "dbFieldName": "Operational_Status",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Under Review",
-        "Active Baseline",
-        "Superseded"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldwVz8QgU8TyIyOyrH",
-      "name": "Reference Type",
-      "dbFieldName": "Reference_Type",
-      "type": "singleSelect",
-      "description": "Publication type, separate from subject domains. Doctrine: formally issued or adopted doctrine/manuals. Literature: books, scholarly articles and research studies. White Papers: documents explicitly published as white papers. Training Slides: instructional presentations. Intelligence Reports: intelligence assessments or reporting products. Uncertain documents remain Needs Classification; navigation entries use Directory Links.",
-      "options": [
-        "Doctrine",
-        "Literature",
-        "White Papers",
-        "Training Slides",
-        "Intelligence Reports",
-        "Needs Classification",
-        "Directory Links"
-      ],
       "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,

@@ -5,6 +5,51 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tbloXpJQL3076NG9UxN\"",
   "fields": [
     {
+      "id": "fldcMYz4gBrCfna4oOy",
+      "name": "Platform",
+      "dbFieldName": "Platform",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Website",
+        "X",
+        "Facebook",
+        "Instagram",
+        "YouTube",
+        "LinkedIn",
+        "TikTok",
+        "Telegram",
+        "WhatsApp",
+        "Threads",
+        "Bluesky",
+        "Mastodon",
+        "Flickr",
+        "Weibo",
+        "VK",
+        "Other"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldk07W8jtYOCPrnfHu",
+      "name": "Access Check",
+      "dbFieldName": "Access_Check",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Reachable",
+        "Access restricted",
+        "Unavailable"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldYtrhfu0Qeu2CbUzo",
       "name": "Official Entity Name",
       "dbFieldName": "Official_Entity_Name",
@@ -204,35 +249,6 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fldcMYz4gBrCfna4oOy",
-      "name": "Platform",
-      "dbFieldName": "Platform",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Website",
-        "X",
-        "Facebook",
-        "Instagram",
-        "YouTube",
-        "LinkedIn",
-        "TikTok",
-        "Telegram",
-        "WhatsApp",
-        "Threads",
-        "Bluesky",
-        "Mastodon",
-        "Flickr",
-        "Weibo",
-        "VK",
-        "Other"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldIMP7sKq7ecpACtoE",
       "name": "Verification Method",
       "dbFieldName": "Verification_Method",
@@ -242,22 +258,6 @@
         "Official page reviewed",
         "Official directory and page",
         "Linked from official website"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldk07W8jtYOCPrnfHu",
-      "name": "Access Check",
-      "dbFieldName": "Access_Check",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Reachable",
-        "Access restricted",
-        "Unavailable"
       ],
       "cellValueType": "string",
       "isLookup": null,

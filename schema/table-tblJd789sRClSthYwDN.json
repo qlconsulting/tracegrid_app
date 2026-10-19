@@ -5,6 +5,59 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblJd789sRClSthYwDN\"",
   "fields": [
     {
+      "id": "fldhyZT2zLAVXUNOm7M",
+      "name": "Evidence_Status",
+      "dbFieldName": "Evidence_Status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Official statistics",
+        "Official publisher index",
+        "Derived official data",
+        "Corroborated",
+        "Awaiting official evidence",
+        "Methodology required",
+        "Source inaccessible",
+        "Conflicting evidence",
+        "Not applicable"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldzupWCukBnqd3oonN",
+      "name": "Freshness",
+      "dbFieldName": "Freshness",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Recent",
+        "Historical",
+        "Unknown"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldaiisFCmwrebKFzK5",
+      "name": "Auto_Update",
+      "dbFieldName": "Auto_Update",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Enabled",
+        "Manual hold"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldYqU9qYcV5phEGHm1",
       "name": "Review_Notes",
       "dbFieldName": "Review_Notes",
@@ -439,28 +492,6 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fldhyZT2zLAVXUNOm7M",
-      "name": "Evidence_Status",
-      "dbFieldName": "Evidence_Status",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Official statistics",
-        "Official publisher index",
-        "Derived official data",
-        "Corroborated",
-        "Awaiting official evidence",
-        "Methodology required",
-        "Source inaccessible",
-        "Conflicting evidence",
-        "Not applicable"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldtU8XV6DnHIuoyqwb",
       "name": "Value_Kind",
       "dbFieldName": "Value_Kind",
@@ -472,37 +503,6 @@
         "Modelled estimate",
         "Derived",
         "Unknown"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldzupWCukBnqd3oonN",
-      "name": "Freshness",
-      "dbFieldName": "Freshness",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Recent",
-        "Historical",
-        "Unknown"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldaiisFCmwrebKFzK5",
-      "name": "Auto_Update",
-      "dbFieldName": "Auto_Update",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Enabled",
-        "Manual hold"
       ],
       "cellValueType": "string",
       "isLookup": null,

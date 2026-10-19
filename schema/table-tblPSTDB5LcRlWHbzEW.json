@@ -5,6 +5,18 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblPSTDB5LcRlWHbzEW\"",
   "fields": [
     {
+      "id": "fldpr5x0tW8NW68lBYW",
+      "name": "Source Agent",
+      "dbFieldName": "Source_Agent",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldvYUesbDTBtbz4VxE",
       "name": "Methodology",
       "dbFieldName": "Methodology",
@@ -56,18 +68,6 @@
       "id": "fldCu9Xdx8z0VkiGObe",
       "name": "Mission ID",
       "dbFieldName": "Mission_ID",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldpr5x0tW8NW68lBYW",
-      "name": "Source Agent",
-      "dbFieldName": "Source_Agent",
       "type": "singleLineText",
       "description": null,
       "options": {},

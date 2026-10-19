@@ -5,6 +5,42 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tbl0WNdkllyJ0p5rnZi\"",
   "fields": [
     {
+      "id": "fldepvrJnz1Pl8YrVTy",
+      "name": "Reference Type",
+      "dbFieldName": "Reference_Type",
+      "type": "singleSelect",
+      "description": "Publication type, separate from subject domains. Doctrine: formally issued or adopted doctrine/manuals. Literature: books, scholarly articles and research studies. White Papers: documents explicitly published as white papers. Training Slides: instructional presentations. Intelligence Reports: intelligence assessments or reporting products. Uncertain documents remain Needs Classification; navigation entries use Directory Links.",
+      "options": [
+        "Doctrine",
+        "Literature",
+        "White Papers",
+        "Training Slides",
+        "Intelligence Reports",
+        "Needs Classification",
+        "Directory Links"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldwvM6wo55D9j2gMXZ",
+      "name": "Operational Status",
+      "dbFieldName": "Operational_Status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Under Review",
+        "Active Baseline",
+        "Superseded"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldUIUQy8SuudBHQWrt",
       "name": "Document Title",
       "dbFieldName": "Document_Title",
@@ -70,6 +106,18 @@
       "dbFieldName": "Intelligence",
       "type": "longText",
       "description": "Intelligence references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld6n7Xppnhlzpjm3ne",
+      "name": "Issuing Organization",
+      "dbFieldName": "Issuing_Organization",
+      "type": "singleLineText",
+      "description": null,
       "options": {},
       "cellValueType": "string",
       "isLookup": null,
@@ -161,18 +209,6 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fld6n7Xppnhlzpjm3ne",
-      "name": "Issuing Organization",
-      "dbFieldName": "Issuing_Organization",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldF3A3QtmYr8YMWE5E",
       "name": "Publication Date",
       "dbFieldName": "Publication_Date",
@@ -233,42 +269,6 @@
       "type": "longText",
       "description": null,
       "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldwvM6wo55D9j2gMXZ",
-      "name": "Operational Status",
-      "dbFieldName": "Operational_Status",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Under Review",
-        "Active Baseline",
-        "Superseded"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldepvrJnz1Pl8YrVTy",
-      "name": "Reference Type",
-      "dbFieldName": "Reference_Type",
-      "type": "singleSelect",
-      "description": "Publication type, separate from subject domains. Doctrine: formally issued or adopted doctrine/manuals. Literature: books, scholarly articles and research studies. White Papers: documents explicitly published as white papers. Training Slides: instructional presentations. Intelligence Reports: intelligence assessments or reporting products. Uncertain documents remain Needs Classification; navigation entries use Directory Links.",
-      "options": [
-        "Doctrine",
-        "Literature",
-        "White Papers",
-        "Training Slides",
-        "Intelligence Reports",
-        "Needs Classification",
-        "Directory Links"
-      ],
       "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,

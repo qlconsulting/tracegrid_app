@@ -5,6 +5,72 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tbltUUgMmPaNnsYoO8t\"",
   "fields": [
     {
+      "id": "fldT9MfVTDNbWQIL2o4",
+      "name": "Reference Type",
+      "dbFieldName": "Reference_Type",
+      "type": "singleSelect",
+      "description": "Publication type, separate from subject domains. Doctrine: formally issued or adopted doctrine/manuals. Literature: books, scholarly articles and research studies. White Papers: documents explicitly published as white papers. Training Slides: instructional presentations. Intelligence Reports: intelligence assessments or reporting products. Uncertain documents remain Needs Classification; navigation entries use Directory Links.",
+      "options": [
+        "Doctrine",
+        "Literature",
+        "White Papers",
+        "Training Slides",
+        "Intelligence Reports",
+        "Needs Classification",
+        "Directory Links"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldlUfKLQuNyStWIOlt",
+      "name": "Issuing Organization",
+      "dbFieldName": "Issuing_Organization",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldpWCVoOeCpe74gRc8",
+      "name": "Publication Date",
+      "dbFieldName": "Publication_Date",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldgP3JbHZnponA9X5h",
+      "name": "Operational Status",
+      "dbFieldName": "Operational_Status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Under Review",
+        "Active Baseline",
+        "Superseded"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldTyHTcq5YfywnkACo",
       "name": "Document Title",
       "dbFieldName": "Document_Title",
@@ -161,36 +227,6 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fldlUfKLQuNyStWIOlt",
-      "name": "Issuing Organization",
-      "dbFieldName": "Issuing_Organization",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldpWCVoOeCpe74gRc8",
-      "name": "Publication Date",
-      "dbFieldName": "Publication_Date",
-      "type": "date",
-      "description": null,
-      "options": {
-        "formatting": {
-          "date": "YYYY-MM-DD",
-          "time": "None",
-          "timeZone": "America/Los_Angeles"
-        }
-      },
-      "cellValueType": "dateTime",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldCbS53eJxOUN3hYeH",
       "name": "Reference URL / Source Link",
       "dbFieldName": "Reference_URL_Source_Link",
@@ -233,42 +269,6 @@
       "type": "longText",
       "description": null,
       "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldgP3JbHZnponA9X5h",
-      "name": "Operational Status",
-      "dbFieldName": "Operational_Status",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Under Review",
-        "Active Baseline",
-        "Superseded"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldT9MfVTDNbWQIL2o4",
-      "name": "Reference Type",
-      "dbFieldName": "Reference_Type",
-      "type": "singleSelect",
-      "description": "Publication type, separate from subject domains. Doctrine: formally issued or adopted doctrine/manuals. Literature: books, scholarly articles and research studies. White Papers: documents explicitly published as white papers. Training Slides: instructional presentations. Intelligence Reports: intelligence assessments or reporting products. Uncertain documents remain Needs Classification; navigation entries use Directory Links.",
-      "options": [
-        "Doctrine",
-        "Literature",
-        "White Papers",
-        "Training Slides",
-        "Intelligence Reports",
-        "Needs Classification",
-        "Directory Links"
-      ],
       "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,

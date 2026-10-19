@@ -5,78 +5,6 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tbl05l4esu6e3jPKHDS\"",
   "fields": [
     {
-      "id": "fldx9ZJ3rgzt1JrJUXb",
-      "name": "Document Title",
-      "dbFieldName": "Document_Title",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldVoRhdTwaKSsmxLgM",
-      "name": "Organization Code",
-      "dbFieldName": "Organization_Code",
-      "type": "singleLineText",
-      "description": "Organization acronym or local directory identifier; not a country code.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldoT63IVqsKeSpMVDF",
-      "name": "Military Doctrine",
-      "dbFieldName": "Military_Doctrine",
-      "type": "longText",
-      "description": "Military Doctrine references, citations, excerpts, or research notes relevant to this organization. Fill each domain that applies.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldLqc3nGTU6gVsI3P0",
-      "name": "Foreign Affairs",
-      "dbFieldName": "Foreign_Affairs",
-      "type": "longText",
-      "description": "Foreign Affairs references, citations, excerpts, or research notes relevant to this organization. Fill each domain that applies.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldRifJo15vZhERqUfy",
-      "name": "Academic Research",
-      "dbFieldName": "Academic_Research",
-      "type": "longText",
-      "description": "Academic Research references, citations, excerpts, or research notes relevant to this organization. Fill each domain that applies.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldU0irWQEg9Re2KEKC",
-      "name": "Intelligence",
-      "dbFieldName": "Intelligence",
-      "type": "longText",
-      "description": "Intelligence references, citations, excerpts, or research notes relevant to this organization. Fill each domain that applies.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldxGEtcYtlpcwlRlEC",
       "name": "National Security",
       "dbFieldName": "National_Security",
@@ -161,60 +89,6 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fld6QfqZ84wZoterb2n",
-      "name": "Issuing Organization",
-      "dbFieldName": "Issuing_Organization",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldoBOVJhacLsvitwAy",
-      "name": "Publication Date",
-      "dbFieldName": "Publication_Date",
-      "type": "date",
-      "description": null,
-      "options": {
-        "formatting": {
-          "date": "YYYY-MM-DD",
-          "time": "None",
-          "timeZone": "America/Los_Angeles"
-        }
-      },
-      "cellValueType": "dateTime",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldpjs9JEAyDS4vhP7E",
-      "name": "Reference URL / Source Link",
-      "dbFieldName": "Reference_URL_Source_Link",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldG5cuueg9WTeMt1BZ",
-      "name": "Document Hash/Version",
-      "dbFieldName": "Document_Hash_Version",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldBDc4qBDoipjcKHxP",
       "name": "Attachments",
       "dbFieldName": "Attachments",
@@ -249,6 +123,132 @@
         "Active Baseline",
         "Superseded"
       ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldx9ZJ3rgzt1JrJUXb",
+      "name": "Document Title",
+      "dbFieldName": "Document_Title",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld6QfqZ84wZoterb2n",
+      "name": "Issuing Organization",
+      "dbFieldName": "Issuing_Organization",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldoBOVJhacLsvitwAy",
+      "name": "Publication Date",
+      "dbFieldName": "Publication_Date",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldG5cuueg9WTeMt1BZ",
+      "name": "Document Hash/Version",
+      "dbFieldName": "Document_Hash_Version",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldVoRhdTwaKSsmxLgM",
+      "name": "Organization Code",
+      "dbFieldName": "Organization_Code",
+      "type": "singleLineText",
+      "description": "Organization acronym or local directory identifier; not a country code.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldoT63IVqsKeSpMVDF",
+      "name": "Military Doctrine",
+      "dbFieldName": "Military_Doctrine",
+      "type": "longText",
+      "description": "Military Doctrine references, citations, excerpts, or research notes relevant to this organization. Fill each domain that applies.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldLqc3nGTU6gVsI3P0",
+      "name": "Foreign Affairs",
+      "dbFieldName": "Foreign_Affairs",
+      "type": "longText",
+      "description": "Foreign Affairs references, citations, excerpts, or research notes relevant to this organization. Fill each domain that applies.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldRifJo15vZhERqUfy",
+      "name": "Academic Research",
+      "dbFieldName": "Academic_Research",
+      "type": "longText",
+      "description": "Academic Research references, citations, excerpts, or research notes relevant to this organization. Fill each domain that applies.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldU0irWQEg9Re2KEKC",
+      "name": "Intelligence",
+      "dbFieldName": "Intelligence",
+      "type": "longText",
+      "description": "Intelligence references, citations, excerpts, or research notes relevant to this organization. Fill each domain that applies.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldpjs9JEAyDS4vhP7E",
+      "name": "Reference URL / Source Link",
+      "dbFieldName": "Reference_URL_Source_Link",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
       "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,

@@ -5,6 +5,34 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblORgEe92klQkA7bLq\"",
   "fields": [
     {
+      "id": "fldaaNMprxg5uOZs3ru",
+      "name": "Notes",
+      "dbFieldName": "Notes",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldV6z6XmKJAWR26OM0",
+      "name": "Access Check",
+      "dbFieldName": "Access_Check",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Reachable",
+        "Access restricted",
+        "Unavailable"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldTOUcnAjgvE01AFaX",
       "name": "Official Entity Name",
       "dbFieldName": "Official_Entity_Name",
@@ -172,18 +200,6 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fldaaNMprxg5uOZs3ru",
-      "name": "Notes",
-      "dbFieldName": "Notes",
-      "type": "longText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldwD18KjP9puJYmpjl",
       "name": "Entity Type",
       "dbFieldName": "Entity_Type",
@@ -242,22 +258,6 @@
         "Official page reviewed",
         "Official directory and page",
         "Linked from official website"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldV6z6XmKJAWR26OM0",
-      "name": "Access Check",
-      "dbFieldName": "Access_Check",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Reachable",
-        "Access restricted",
-        "Unavailable"
       ],
       "cellValueType": "string",
       "isLookup": null,

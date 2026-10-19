@@ -5,6 +5,18 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tbl11tJNYW7yX3qX4XL\"",
   "fields": [
     {
+      "id": "fldDuwKDe29gb3k3Z38",
+      "name": "Record",
+      "dbFieldName": "Record",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldndZfumcUKZKxtX2r",
       "name": "Method Key",
       "dbFieldName": "Method_Key",
@@ -102,18 +114,6 @@
         }
       },
       "cellValueType": "dateTime",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldDuwKDe29gb3k3Z38",
-      "name": "Record",
-      "dbFieldName": "Record",
-      "type": "longText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,
       "isMultipleCellValue": false

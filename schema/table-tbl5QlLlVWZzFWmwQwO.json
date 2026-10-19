@@ -5,59 +5,6 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tbl5QlLlVWZzFWmwQwO\"",
   "fields": [
     {
-      "id": "fldtpI2Ivp4MQbU4a8b",
-      "name": "Metric_Key",
-      "dbFieldName": "Metric_Key",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldZxuxDDdY4qdv8ryv",
-      "name": "Country_ID",
-      "dbFieldName": "Country_ID",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldmN83RNnjVmrhkdHa",
-      "name": "Country_Name",
-      "dbFieldName": "Country_Name",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fld99rQdVLBaioUqHrs",
-      "name": "Number_Value",
-      "dbFieldName": "Number_Value",
-      "type": "number",
-      "description": null,
-      "options": {
-        "formatting": {
-          "type": "decimal",
-          "precision": 3
-        }
-      },
-      "cellValueType": "number",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldBFR8clarCo3Tui4f",
       "name": "Percent_Value",
       "dbFieldName": "Percent_Value",
@@ -111,9 +58,46 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fldoWPpWBVmgRc8j9sl",
-      "name": "Schema_Version",
-      "dbFieldName": "Schema_Version",
+      "id": "fldXPrrhwsaxlKZnwDY",
+      "name": "Evidence_Status",
+      "dbFieldName": "Evidence_Status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Official statistics",
+        "Official publisher index",
+        "Derived official data",
+        "Corroborated",
+        "Awaiting official evidence",
+        "Methodology required",
+        "Source inaccessible",
+        "Conflicting evidence",
+        "Not applicable"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldCPI7b9byWUEe33T9",
+      "name": "Auto_Update",
+      "dbFieldName": "Auto_Update",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Enabled",
+        "Manual hold"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldtpI2Ivp4MQbU4a8b",
+      "name": "Metric_Key",
+      "dbFieldName": "Metric_Key",
       "type": "singleLineText",
       "description": null,
       "options": {},
@@ -123,19 +107,42 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fldToj6l7G1CKW1ynir",
-      "name": "Domain",
-      "dbFieldName": "Domain",
-      "type": "singleSelect",
+      "id": "fldZxuxDDdY4qdv8ryv",
+      "name": "Country_ID",
+      "dbFieldName": "Country_ID",
+      "type": "singleLineText",
       "description": null,
-      "options": [
-        "01_Core_Socio_Economics",
-        "02_Digital_Hardware_and_Grid",
-        "03_Media_and_Social_Ecosystem",
-        "04_State_Controls_and_Space",
-        "05_Mobility_and_Demographics"
-      ],
+      "options": {},
       "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldmN83RNnjVmrhkdHa",
+      "name": "Country_Name",
+      "dbFieldName": "Country_Name",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld99rQdVLBaioUqHrs",
+      "name": "Number_Value",
+      "dbFieldName": "Number_Value",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 3
+        }
+      },
+      "cellValueType": "number",
       "isLookup": null,
       "isComputed": null,
       "isMultipleCellValue": false
@@ -367,6 +374,54 @@
       "isMultipleCellValue": false
     },
     {
+      "id": "fldUfnrxHniAMkyOpZk",
+      "name": "Value_Kind",
+      "dbFieldName": "Value_Kind",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Reported",
+        "Estimate",
+        "Modelled estimate",
+        "Derived",
+        "Unknown"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldoWPpWBVmgRc8j9sl",
+      "name": "Schema_Version",
+      "dbFieldName": "Schema_Version",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldToj6l7G1CKW1ynir",
+      "name": "Domain",
+      "dbFieldName": "Domain",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "01_Core_Socio_Economics",
+        "02_Digital_Hardware_and_Grid",
+        "03_Media_and_Social_Ecosystem",
+        "04_State_Controls_and_Space",
+        "05_Mobility_and_Demographics"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldxrOleAgxmteEgJWh",
       "name": "Category_Value",
       "dbFieldName": "Category_Value",
@@ -439,46 +494,6 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fldXPrrhwsaxlKZnwDY",
-      "name": "Evidence_Status",
-      "dbFieldName": "Evidence_Status",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Official statistics",
-        "Official publisher index",
-        "Derived official data",
-        "Corroborated",
-        "Awaiting official evidence",
-        "Methodology required",
-        "Source inaccessible",
-        "Conflicting evidence",
-        "Not applicable"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldUfnrxHniAMkyOpZk",
-      "name": "Value_Kind",
-      "dbFieldName": "Value_Kind",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Reported",
-        "Estimate",
-        "Modelled estimate",
-        "Derived",
-        "Unknown"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldFdrQEZQEF6xvTvQZ",
       "name": "Freshness",
       "dbFieldName": "Freshness",
@@ -488,21 +503,6 @@
         "Recent",
         "Historical",
         "Unknown"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldCPI7b9byWUEe33T9",
-      "name": "Auto_Update",
-      "dbFieldName": "Auto_Update",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Enabled",
-        "Manual hold"
       ],
       "cellValueType": "string",
       "isLookup": null,

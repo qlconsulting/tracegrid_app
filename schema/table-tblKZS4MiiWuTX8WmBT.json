@@ -113,6 +113,18 @@
       "isMultipleCellValue": false
     },
     {
+      "id": "fldRSW2KT8IrsvBmhn5",
+      "name": "Attachments",
+      "dbFieldName": "Attachments",
+      "type": "attachment",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": true
+    },
+    {
       "id": "fld8HHIUeW7ZbKwtezi",
       "name": "Economic Policy",
       "dbFieldName": "Economic_Policy",
@@ -213,18 +225,6 @@
       "isLookup": null,
       "isComputed": null,
       "isMultipleCellValue": false
-    },
-    {
-      "id": "fldRSW2KT8IrsvBmhn5",
-      "name": "Attachments",
-      "dbFieldName": "Attachments",
-      "type": "attachment",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": true
     },
     {
       "id": "fld9POfl27WCv77Hduo",

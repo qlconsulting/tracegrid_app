@@ -5,6 +5,26 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblb7TCYNeK5Z8RfgIH\"",
   "fields": [
     {
+      "id": "fldMiZl6Yvzn2iEiQIN",
+      "name": "Reference Type",
+      "dbFieldName": "Reference_Type",
+      "type": "singleSelect",
+      "description": "Publication type, separate from subject domains. Doctrine: formally issued or adopted doctrine/manuals. Literature: books, scholarly articles and research studies. White Papers: documents explicitly published as white papers. Training Slides: instructional presentations. Intelligence Reports: intelligence assessments or reporting products. Uncertain documents remain Needs Classification; navigation entries use Directory Links.",
+      "options": [
+        "Doctrine",
+        "Literature",
+        "White Papers",
+        "Training Slides",
+        "Intelligence Reports",
+        "Needs Classification",
+        "Directory Links"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fld4aSkgUA6h43l3ouN",
       "name": "Document Title",
       "dbFieldName": "Document_Title",
@@ -118,18 +138,6 @@
       "dbFieldName": "Economic_Policy",
       "type": "longText",
       "description": "Economic Policy references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldj18E76qFZdhSZ1ww",
-      "name": "Infrastructure",
-      "dbFieldName": "Infrastructure",
-      "type": "longText",
-      "description": "Infrastructure references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
       "options": {},
       "cellValueType": "string",
       "isLookup": null,
@@ -255,20 +263,12 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fldMiZl6Yvzn2iEiQIN",
-      "name": "Reference Type",
-      "dbFieldName": "Reference_Type",
-      "type": "singleSelect",
-      "description": "Publication type, separate from subject domains. Doctrine: formally issued or adopted doctrine/manuals. Literature: books, scholarly articles and research studies. White Papers: documents explicitly published as white papers. Training Slides: instructional presentations. Intelligence Reports: intelligence assessments or reporting products. Uncertain documents remain Needs Classification; navigation entries use Directory Links.",
-      "options": [
-        "Doctrine",
-        "Literature",
-        "White Papers",
-        "Training Slides",
-        "Intelligence Reports",
-        "Needs Classification",
-        "Directory Links"
-      ],
+      "id": "fldj18E76qFZdhSZ1ww",
+      "name": "Infrastructure",
+      "dbFieldName": "Infrastructure",
+      "type": "longText",
+      "description": "Infrastructure references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
       "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,

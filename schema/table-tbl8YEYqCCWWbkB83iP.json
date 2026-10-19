@@ -5,42 +5,6 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tbl8YEYqCCWWbkB83iP\"",
   "fields": [
     {
-      "id": "fldgkOsqenzEqXOU6Ru",
-      "name": "Official Entity Name",
-      "dbFieldName": "Official_Entity_Name",
-      "type": "singleLineText",
-      "description": "Full institution name as stated on the verified official page; preserve the country’s own nomenclature.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldZxdyJMXrdK86vmot",
-      "name": "Directory Entity Name",
-      "dbFieldName": "Directory_Entity_Name",
-      "type": "singleLineText",
-      "description": "Institution name used by the source directory; retained to expose naming differences.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldMjIB8KtZfgN07rs5",
-      "name": "Country / Organization",
-      "dbFieldName": "Country_Organization",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fld7prGj3vyf7pwRK2x",
       "name": "Entity Code",
       "dbFieldName": "Entity_Code",
@@ -148,9 +112,33 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fld5dVqjKTQqow18zlE",
-      "name": "Official Page Title",
-      "dbFieldName": "Official_Page_Title",
+      "id": "fldgkOsqenzEqXOU6Ru",
+      "name": "Official Entity Name",
+      "dbFieldName": "Official_Entity_Name",
+      "type": "singleLineText",
+      "description": "Full institution name as stated on the verified official page; preserve the country’s own nomenclature.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldZxdyJMXrdK86vmot",
+      "name": "Directory Entity Name",
+      "dbFieldName": "Directory_Entity_Name",
+      "type": "singleLineText",
+      "description": "Institution name used by the source directory; retained to expose naming differences.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldMjIB8KtZfgN07rs5",
+      "name": "Country / Organization",
+      "dbFieldName": "Country_Organization",
       "type": "singleLineText",
       "description": null,
       "options": {},
@@ -176,6 +164,18 @@
       "name": "Notes",
       "dbFieldName": "Notes",
       "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld5dVqjKTQqow18zlE",
+      "name": "Official Page Title",
+      "dbFieldName": "Official_Page_Title",
+      "type": "singleLineText",
       "description": null,
       "options": {},
       "cellValueType": "string",

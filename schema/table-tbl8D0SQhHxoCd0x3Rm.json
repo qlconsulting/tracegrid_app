@@ -5,18 +5,6 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tbl8D0SQhHxoCd0x3Rm\"",
   "fields": [
     {
-      "id": "fldQiUDJKNGVrwexYyf",
-      "name": "Document Title",
-      "dbFieldName": "Document_Title",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldGSp026l7HszyD5cn",
       "name": "Organization Code",
       "dbFieldName": "Organization_Code",
@@ -154,6 +142,18 @@
       "dbFieldName": "Public_Safety",
       "type": "longText",
       "description": "Public Safety references, citations, excerpts, or research notes relevant to this organization. Fill each domain that applies.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldQiUDJKNGVrwexYyf",
+      "name": "Document Title",
+      "dbFieldName": "Document_Title",
+      "type": "singleLineText",
+      "description": null,
       "options": {},
       "cellValueType": "string",
       "isLookup": null,

@@ -1,0 +1,246 @@
+{
+  "id": "tblcJIHGoYmjJKd6vYg",
+  "name": "Artifact Extraction Agent — Manifest",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblcJIHGoYmjJKd6vYg\"",
+  "fields": [
+    {
+      "id": "fldy3ytW1lQwsDk3t74",
+      "name": "Agent ID",
+      "dbFieldName": "Agent_ID",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldCWPVLt28BCp5rQqP",
+      "name": "Lane",
+      "dbFieldName": "Lane",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldV9XI2ZyaWzzgGrZa",
+      "name": "Use Case / Capabilities",
+      "dbFieldName": "Use_Case_Capabilities",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld6Jt7c0otMWeQMxDV",
+      "name": "Functional Capabilities",
+      "dbFieldName": "Functional_Capabilities",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldkrraosZVe2xxsnzx",
+      "name": "Base LLM",
+      "dbFieldName": "Base_LLM",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldM8zZcGPCCf4zuC1e",
+      "name": "Mandated Connection 1",
+      "dbFieldName": "Mandated_Connection_1",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld95PgZkliFtUSZQtF",
+      "name": "Record",
+      "dbFieldName": "Record",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldz9tXhy49PC2MnIEe",
+      "name": "Methodology",
+      "dbFieldName": "Methodology",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldNvSwYgkYCdHl5lnP",
+      "name": "Outcome",
+      "dbFieldName": "Outcome",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldisy9Ybwbtb3RREJ0",
+      "name": "Task ID",
+      "dbFieldName": "Task_ID",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldwio6XP2HrE3Tww2S",
+      "name": "Recorded At",
+      "dbFieldName": "Recorded_At",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "utc"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldIoB49j2I61fddIh5",
+      "name": "Primary API (Mandated Connection 2)",
+      "dbFieldName": "Primary_API_Mandated_Connection_2",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld2taARXrDpLfvI9EV",
+      "name": "Allowed Tools",
+      "dbFieldName": "Allowed_Tools",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldq6HKvF6Jl4s2DwP7",
+      "name": "Allowed Tables",
+      "dbFieldName": "Allowed_Tables",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldiQU16LTEhij8mYLu",
+      "name": "Source Agent",
+      "dbFieldName": "Source_Agent",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld8eMsmrE6q5zExWKj",
+      "name": "Mission ID",
+      "dbFieldName": "Mission_ID",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldgfzo6UJ5dSvbLdqJ",
+      "name": "Run ID",
+      "dbFieldName": "Run_ID",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldMehR2zAfsF7AJH9O",
+      "name": "Record Kind",
+      "dbFieldName": "Record_Kind",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Manifest",
+        "Success",
+        "Failure"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldVMQwinCFOY7vPT6T",
+      "name": "Method Key",
+      "dbFieldName": "Method_Key",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

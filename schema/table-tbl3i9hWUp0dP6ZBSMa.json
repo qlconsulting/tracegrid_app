@@ -161,6 +161,18 @@
       "isMultipleCellValue": false
     },
     {
+      "id": "fldQuwOXvp4grt8EjxA",
+      "name": "Attachments",
+      "dbFieldName": "Attachments",
+      "type": "attachment",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": true
+    },
+    {
       "id": "fld5LT69Ha5F4mCGBQX",
       "name": "Issuing Organization",
       "dbFieldName": "Issuing_Organization",
@@ -213,18 +225,6 @@
       "isLookup": null,
       "isComputed": null,
       "isMultipleCellValue": false
-    },
-    {
-      "id": "fldQuwOXvp4grt8EjxA",
-      "name": "Attachments",
-      "dbFieldName": "Attachments",
-      "type": "attachment",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": true
     },
     {
       "id": "fldFNxPggTY3geeS4Ch",

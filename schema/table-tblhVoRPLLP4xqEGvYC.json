@@ -5,6 +5,22 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblhVoRPLLP4xqEGvYC\"",
   "fields": [
     {
+      "id": "fldSv9HhvnhXAt348m0",
+      "name": "Freshness",
+      "dbFieldName": "Freshness",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Recent",
+        "Historical",
+        "Unknown"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldTqah1SfO6O61uVMs",
       "name": "Metric_Key",
       "dbFieldName": "Metric_Key",
@@ -367,6 +383,28 @@
       "isMultipleCellValue": false
     },
     {
+      "id": "fldC6w3IEDvfzLZGHYx",
+      "name": "Evidence_Status",
+      "dbFieldName": "Evidence_Status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Official statistics",
+        "Official publisher index",
+        "Derived official data",
+        "Corroborated",
+        "Awaiting official evidence",
+        "Methodology required",
+        "Source inaccessible",
+        "Conflicting evidence",
+        "Not applicable"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldR8SrH5ixRVZnAHKm",
       "name": "Category_Value",
       "dbFieldName": "Category_Value",
@@ -439,28 +477,6 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fldC6w3IEDvfzLZGHYx",
-      "name": "Evidence_Status",
-      "dbFieldName": "Evidence_Status",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Official statistics",
-        "Official publisher index",
-        "Derived official data",
-        "Corroborated",
-        "Awaiting official evidence",
-        "Methodology required",
-        "Source inaccessible",
-        "Conflicting evidence",
-        "Not applicable"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldBISvv3A9y3tL5Cok",
       "name": "Value_Kind",
       "dbFieldName": "Value_Kind",
@@ -471,22 +487,6 @@
         "Estimate",
         "Modelled estimate",
         "Derived",
-        "Unknown"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldSv9HhvnhXAt348m0",
-      "name": "Freshness",
-      "dbFieldName": "Freshness",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Recent",
-        "Historical",
         "Unknown"
       ],
       "cellValueType": "string",

@@ -5,6 +5,30 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblJuD9N3rLLnbtoGW6\"",
   "fields": [
     {
+      "id": "fldczNqfuAgSUfpA7cP",
+      "name": "Record",
+      "dbFieldName": "Record",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldzx6scOaXjkNaAzLP",
+      "name": "Method Key",
+      "dbFieldName": "Method_Key",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldwEIZOVh1Q571LkDr",
       "name": "Methodology",
       "dbFieldName": "Methodology",
@@ -90,30 +114,6 @@
         }
       },
       "cellValueType": "dateTime",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldczNqfuAgSUfpA7cP",
-      "name": "Record",
-      "dbFieldName": "Record",
-      "type": "longText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldzx6scOaXjkNaAzLP",
-      "name": "Method Key",
-      "dbFieldName": "Method_Key",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,
       "isMultipleCellValue": false

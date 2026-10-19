@@ -5,30 +5,6 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tbl5jayQxF96Cu0Xmkk\"",
   "fields": [
     {
-      "id": "fldyzBrQNJaPfiUKZDN",
-      "name": "Document Title",
-      "dbFieldName": "Document_Title",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldvgWTCPWvSMXxnKG1",
-      "name": "Organization Code",
-      "dbFieldName": "Organization_Code",
-      "type": "singleLineText",
-      "description": "Organization acronym or local directory identifier; not a country code.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldf2k4sksASe1NIW73",
       "name": "Military Doctrine",
       "dbFieldName": "Military_Doctrine",
@@ -249,6 +225,30 @@
         "Active Baseline",
         "Superseded"
       ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldyzBrQNJaPfiUKZDN",
+      "name": "Document Title",
+      "dbFieldName": "Document_Title",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldvgWTCPWvSMXxnKG1",
+      "name": "Organization Code",
+      "dbFieldName": "Organization_Code",
+      "type": "singleLineText",
+      "description": "Organization acronym or local directory identifier; not a country code.",
+      "options": {},
       "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,

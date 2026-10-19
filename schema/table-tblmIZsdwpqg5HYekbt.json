@@ -5,6 +5,18 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblmIZsdwpqg5HYekbt\"",
   "fields": [
     {
+      "id": "fldSZ6CcCpbdfb0XBkn",
+      "name": "Notes",
+      "dbFieldName": "Notes",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldhh2cn1PEV9G6jKLN",
       "name": "Official Entity Name",
       "dbFieldName": "Official_Entity_Name",
@@ -183,18 +195,6 @@
       "id": "fldA4p3TLWN2TYhh2bw",
       "name": "Name Evidence",
       "dbFieldName": "Name_Evidence",
-      "type": "longText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldSZ6CcCpbdfb0XBkn",
-      "name": "Notes",
-      "dbFieldName": "Notes",
       "type": "longText",
       "description": null,
       "options": {},

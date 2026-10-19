@@ -41,18 +41,6 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fldEFuTKjpr3s4crb0i",
-      "name": "Entity Code",
-      "dbFieldName": "Entity_Code",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldX15pMETOzsSAdfVw",
       "name": "Functional Category",
       "dbFieldName": "Functional_Category",
@@ -230,6 +218,18 @@
         "Access restricted",
         "Unavailable"
       ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldEFuTKjpr3s4crb0i",
+      "name": "Entity Code",
+      "dbFieldName": "Entity_Code",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
       "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,

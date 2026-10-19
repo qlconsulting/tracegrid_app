@@ -5,6 +5,34 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblG1qJu4j691OvW1ob\"",
   "fields": [
     {
+      "id": "fld4dazyIbiQIZQVrST",
+      "name": "Notes",
+      "dbFieldName": "Notes",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldDo4e6HEXGTfCNJ11",
+      "name": "Access Check",
+      "dbFieldName": "Access_Check",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Reachable",
+        "Access restricted",
+        "Unavailable"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fld6yi0JyF8NWRgmOc4",
       "name": "Official Entity Name",
       "dbFieldName": "Official_Entity_Name",
@@ -192,18 +220,6 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fld4dazyIbiQIZQVrST",
-      "name": "Notes",
-      "dbFieldName": "Notes",
-      "type": "longText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldHkxYY3TszBlcaHHN",
       "name": "Platform",
       "dbFieldName": "Platform",
@@ -242,22 +258,6 @@
         "Official page reviewed",
         "Official directory and page",
         "Linked from official website"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldDo4e6HEXGTfCNJ11",
-      "name": "Access Check",
-      "dbFieldName": "Access_Check",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Reachable",
-        "Access restricted",
-        "Unavailable"
       ],
       "cellValueType": "string",
       "isLookup": null,

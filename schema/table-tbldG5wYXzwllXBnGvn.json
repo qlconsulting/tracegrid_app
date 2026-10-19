@@ -5,18 +5,6 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tbldG5wYXzwllXBnGvn\"",
   "fields": [
     {
-      "id": "fld1LapC151URZeNB2J",
-      "name": "Document Title",
-      "dbFieldName": "Document_Title",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldLLQrN0hxUMt1F8T2",
       "name": "Organization Code",
       "dbFieldName": "Organization_Code",
@@ -231,6 +219,18 @@
       "name": "Research Notes",
       "dbFieldName": "Research_Notes",
       "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld1LapC151URZeNB2J",
+      "name": "Document Title",
+      "dbFieldName": "Document_Title",
+      "type": "singleLineText",
       "description": null,
       "options": {},
       "cellValueType": "string",

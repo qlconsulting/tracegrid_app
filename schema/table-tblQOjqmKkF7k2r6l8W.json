@@ -5,6 +5,22 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblQOjqmKkF7k2r6l8W\"",
   "fields": [
     {
+      "id": "fldz5JrU5GfF1V4IBaG",
+      "name": "Freshness",
+      "dbFieldName": "Freshness",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Recent",
+        "Historical",
+        "Unknown"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldevZPEmygUzKdMUFL",
       "name": "Metric_Key",
       "dbFieldName": "Metric_Key",
@@ -454,28 +470,6 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fldBz9mMEZjZ6Q0uUma",
-      "name": "Evidence_Status",
-      "dbFieldName": "Evidence_Status",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Official statistics",
-        "Official publisher index",
-        "Derived official data",
-        "Corroborated",
-        "Awaiting official evidence",
-        "Methodology required",
-        "Source inaccessible",
-        "Conflicting evidence",
-        "Not applicable"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldI41RBujF5Ysg1hnq",
       "name": "Value_Kind",
       "dbFieldName": "Value_Kind",
@@ -494,15 +488,21 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fldz5JrU5GfF1V4IBaG",
-      "name": "Freshness",
-      "dbFieldName": "Freshness",
+      "id": "fldBz9mMEZjZ6Q0uUma",
+      "name": "Evidence_Status",
+      "dbFieldName": "Evidence_Status",
       "type": "singleSelect",
       "description": null,
       "options": [
-        "Recent",
-        "Historical",
-        "Unknown"
+        "Official statistics",
+        "Official publisher index",
+        "Derived official data",
+        "Corroborated",
+        "Awaiting official evidence",
+        "Methodology required",
+        "Source inaccessible",
+        "Conflicting evidence",
+        "Not applicable"
       ],
       "cellValueType": "string",
       "isLookup": null,

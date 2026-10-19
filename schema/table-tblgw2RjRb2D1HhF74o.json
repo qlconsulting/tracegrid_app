@@ -5,6 +5,24 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblgw2RjRb2D1HhF74o\"",
   "fields": [
     {
+      "id": "fldoTfBkBboZ6HSQS2F",
+      "name": "Domain",
+      "dbFieldName": "Domain",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "01_Core_Socio_Economics",
+        "02_Digital_Hardware_and_Grid",
+        "03_Media_and_Social_Ecosystem",
+        "04_State_Controls_and_Space",
+        "05_Mobility_and_Demographics"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fld6C1Et4enzw6yzg2V",
       "name": "Metric_Key",
       "dbFieldName": "Metric_Key",
@@ -349,17 +367,17 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fldoTfBkBboZ6HSQS2F",
-      "name": "Domain",
-      "dbFieldName": "Domain",
+      "id": "fldFQS2YM2nOXMaW77c",
+      "name": "Value_Kind",
+      "dbFieldName": "Value_Kind",
       "type": "singleSelect",
       "description": null,
       "options": [
-        "01_Core_Socio_Economics",
-        "02_Digital_Hardware_and_Grid",
-        "03_Media_and_Social_Ecosystem",
-        "04_State_Controls_and_Space",
-        "05_Mobility_and_Demographics"
+        "Reported",
+        "Estimate",
+        "Modelled estimate",
+        "Derived",
+        "Unknown"
       ],
       "cellValueType": "string",
       "isLookup": null,
@@ -454,24 +472,6 @@
         "Source inaccessible",
         "Conflicting evidence",
         "Not applicable"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldFQS2YM2nOXMaW77c",
-      "name": "Value_Kind",
-      "dbFieldName": "Value_Kind",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Reported",
-        "Estimate",
-        "Modelled estimate",
-        "Derived",
-        "Unknown"
       ],
       "cellValueType": "string",
       "isLookup": null,

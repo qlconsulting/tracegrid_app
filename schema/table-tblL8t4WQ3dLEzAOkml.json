@@ -5,6 +5,26 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblL8t4WQ3dLEzAOkml\"",
   "fields": [
     {
+      "id": "fld6ZC7ImUNP7edgeCY",
+      "name": "Reference Type",
+      "dbFieldName": "Reference_Type",
+      "type": "singleSelect",
+      "description": "Publication type, separate from subject domains. Doctrine: formally issued or adopted doctrine/manuals. Literature: books, scholarly articles and research studies. White Papers: documents explicitly published as white papers. Training Slides: instructional presentations. Intelligence Reports: intelligence assessments or reporting products. Uncertain documents remain Needs Classification; navigation entries use Directory Links.",
+      "options": [
+        "Doctrine",
+        "Literature",
+        "White Papers",
+        "Training Slides",
+        "Intelligence Reports",
+        "Needs Classification",
+        "Directory Links"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fld6LfMx2Z8LPDmMvyk",
       "name": "Document Title",
       "dbFieldName": "Document_Title",
@@ -125,18 +145,6 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "flduIo9SlREbM0gSjoR",
-      "name": "Infrastructure",
-      "dbFieldName": "Infrastructure",
-      "type": "longText",
-      "description": "Infrastructure references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldv5LLeV3WtaQ8dKe6",
       "name": "Cyber and Information",
       "dbFieldName": "Cyber_and_Information",
@@ -215,18 +223,6 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fldAZWaQvc9rDUy5MUm",
-      "name": "Attachments",
-      "dbFieldName": "Attachments",
-      "type": "attachment",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": true
-    },
-    {
       "id": "fldyhFIO8f66y3Q5PF4",
       "name": "Research Notes",
       "dbFieldName": "Research_Notes",
@@ -255,24 +251,28 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fld6ZC7ImUNP7edgeCY",
-      "name": "Reference Type",
-      "dbFieldName": "Reference_Type",
-      "type": "singleSelect",
-      "description": "Publication type, separate from subject domains. Doctrine: formally issued or adopted doctrine/manuals. Literature: books, scholarly articles and research studies. White Papers: documents explicitly published as white papers. Training Slides: instructional presentations. Intelligence Reports: intelligence assessments or reporting products. Uncertain documents remain Needs Classification; navigation entries use Directory Links.",
-      "options": [
-        "Doctrine",
-        "Literature",
-        "White Papers",
-        "Training Slides",
-        "Intelligence Reports",
-        "Needs Classification",
-        "Directory Links"
-      ],
+      "id": "flduIo9SlREbM0gSjoR",
+      "name": "Infrastructure",
+      "dbFieldName": "Infrastructure",
+      "type": "longText",
+      "description": "Infrastructure references, citations, excerpts, or research notes. Fill this column when the document applies to this domain; multiple domains may apply.",
+      "options": {},
       "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,
       "isMultipleCellValue": false
+    },
+    {
+      "id": "fldAZWaQvc9rDUy5MUm",
+      "name": "Attachments",
+      "dbFieldName": "Attachments",
+      "type": "attachment",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": true
     }
   ]
 }

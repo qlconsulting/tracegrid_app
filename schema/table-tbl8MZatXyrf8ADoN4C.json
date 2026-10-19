@@ -5,42 +5,6 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tbl8MZatXyrf8ADoN4C\"",
   "fields": [
     {
-      "id": "fldxB9UyVqUyefrRDaD",
-      "name": "Method Key",
-      "dbFieldName": "Method_Key",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldwXvEbbaa1ItPhmEA",
-      "name": "Methodology",
-      "dbFieldName": "Methodology",
-      "type": "longText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldfsgUKmAPKBDyvZwi",
-      "name": "Outcome",
-      "dbFieldName": "Outcome",
-      "type": "longText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldNdZcZC63Cpf9Upxt",
       "name": "Run ID",
       "dbFieldName": "Run_ID",
@@ -89,6 +53,30 @@
       "isMultipleCellValue": false
     },
     {
+      "id": "fldxB9UyVqUyefrRDaD",
+      "name": "Method Key",
+      "dbFieldName": "Method_Key",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldwXvEbbaa1ItPhmEA",
+      "name": "Methodology",
+      "dbFieldName": "Methodology",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fld1xe5Zzo6DvxOdlzc",
       "name": "Recorded At",
       "dbFieldName": "Recorded_At",
@@ -110,6 +98,18 @@
       "id": "fldFz2pz6u8of3shCzP",
       "name": "Record",
       "dbFieldName": "Record",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldfsgUKmAPKBDyvZwi",
+      "name": "Outcome",
+      "dbFieldName": "Outcome",
       "type": "longText",
       "description": null,
       "options": {},

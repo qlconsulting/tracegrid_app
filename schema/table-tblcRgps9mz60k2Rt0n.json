@@ -5,6 +5,92 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblcRgps9mz60k2Rt0n\"",
   "fields": [
     {
+      "id": "fldKVLwXMSk89yep0Wu",
+      "name": "Data_Age_Years",
+      "dbFieldName": "Data_Age_Years",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldirLLQ9EKMvNKs3cG",
+      "name": "Source_Fingerprint",
+      "dbFieldName": "Source_Fingerprint",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldhyfO1OH6XK6dqwI2",
+      "name": "Additional_Sources_JSON",
+      "dbFieldName": "Additional_Sources_JSON",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldsdyr9SuvoXFAX5FG",
+      "name": "Schema_Version",
+      "dbFieldName": "Schema_Version",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldeG6d5crpJC3lHlck",
+      "name": "Domain",
+      "dbFieldName": "Domain",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "01_Core_Socio_Economics",
+        "02_Digital_Hardware_and_Grid",
+        "03_Media_and_Social_Ecosystem",
+        "04_State_Controls_and_Space",
+        "05_Mobility_and_Demographics"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld4IoHvESZPWMwiGJ2",
+      "name": "Auto_Update",
+      "dbFieldName": "Auto_Update",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Enabled",
+        "Manual hold"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldYWsJJgOalbkqjj3j",
       "name": "Metric_Key",
       "dbFieldName": "Metric_Key",
@@ -248,23 +334,6 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fldKVLwXMSk89yep0Wu",
-      "name": "Data_Age_Years",
-      "dbFieldName": "Data_Age_Years",
-      "type": "number",
-      "description": null,
-      "options": {
-        "formatting": {
-          "type": "decimal",
-          "precision": 2
-        }
-      },
-      "cellValueType": "number",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldF7OFKPHFxwexVyN5",
       "name": "Review_Notes",
       "dbFieldName": "Review_Notes",
@@ -301,66 +370,12 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fldirLLQ9EKMvNKs3cG",
-      "name": "Source_Fingerprint",
-      "dbFieldName": "Source_Fingerprint",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldu54HE6y7Nv3jcVh7",
       "name": "Source_Excerpt",
       "dbFieldName": "Source_Excerpt",
       "type": "longText",
       "description": null,
       "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldhyfO1OH6XK6dqwI2",
-      "name": "Additional_Sources_JSON",
-      "dbFieldName": "Additional_Sources_JSON",
-      "type": "longText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldsdyr9SuvoXFAX5FG",
-      "name": "Schema_Version",
-      "dbFieldName": "Schema_Version",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldeG6d5crpJC3lHlck",
-      "name": "Domain",
-      "dbFieldName": "Domain",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "01_Core_Socio_Economics",
-        "02_Digital_Hardware_and_Grid",
-        "03_Media_and_Social_Ecosystem",
-        "04_State_Controls_and_Space",
-        "05_Mobility_and_Demographics"
-      ],
       "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,
@@ -488,21 +503,6 @@
         "Recent",
         "Historical",
         "Unknown"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fld4IoHvESZPWMwiGJ2",
-      "name": "Auto_Update",
-      "dbFieldName": "Auto_Update",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Enabled",
-        "Manual hold"
       ],
       "cellValueType": "string",
       "isLookup": null,

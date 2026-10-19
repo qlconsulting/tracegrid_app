@@ -77,6 +77,18 @@
       "isMultipleCellValue": false
     },
     {
+      "id": "fld8Cc7pvaOxqfVoX2w",
+      "name": "Method Key",
+      "dbFieldName": "Method_Key",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldzMIwdQd8Nh5kR5oU",
       "name": "Recorded At",
       "dbFieldName": "Recorded_At",
@@ -99,18 +111,6 @@
       "name": "Record",
       "dbFieldName": "Record",
       "type": "longText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fld8Cc7pvaOxqfVoX2w",
-      "name": "Method Key",
-      "dbFieldName": "Method_Key",
-      "type": "singleLineText",
       "description": null,
       "options": {},
       "cellValueType": "string",

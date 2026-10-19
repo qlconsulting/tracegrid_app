@@ -5,6 +5,21 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblht9HOAFIUUFPjcxi\"",
   "fields": [
     {
+      "id": "fldAhBam0zxKD3yh0gM",
+      "name": "Auto_Update",
+      "dbFieldName": "Auto_Update",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Enabled",
+        "Manual hold"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fld8SJFQVDGVQdGY0RE",
       "name": "Source_Excerpt",
       "dbFieldName": "Source_Excerpt",
@@ -488,21 +503,6 @@
         "Recent",
         "Historical",
         "Unknown"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldAhBam0zxKD3yh0gM",
-      "name": "Auto_Update",
-      "dbFieldName": "Auto_Update",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Enabled",
-        "Manual hold"
       ],
       "cellValueType": "string",
       "isLookup": null,

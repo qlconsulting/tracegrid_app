@@ -5,18 +5,6 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblcYSxkCfNnVevLcVp\"",
   "fields": [
     {
-      "id": "fldltK2KpHQbM1vAEAQ",
-      "name": "Functional Category",
-      "dbFieldName": "Functional_Category",
-      "type": "singleLineText",
-      "description": "Comparison category; does not replace the institution’s official title.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldAYuYOICsuNs1hOo0",
       "name": "Official Entity Name",
       "dbFieldName": "Official_Entity_Name",
@@ -198,6 +186,18 @@
         "Organization Body",
         "Territory Administration"
       ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldltK2KpHQbM1vAEAQ",
+      "name": "Functional Category",
+      "dbFieldName": "Functional_Category",
+      "type": "singleLineText",
+      "description": "Comparison category; does not replace the institution’s official title.",
+      "options": {},
       "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,

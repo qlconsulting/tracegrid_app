@@ -5,6 +5,36 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblfoKmu39YJ89aDFlP\"",
   "fields": [
     {
+      "id": "fld9vBG2Tm5Wg0dj3Yj",
+      "name": "Recorded At",
+      "dbFieldName": "Recorded_At",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "utc"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld16VmBzNb7AACzq3w",
+      "name": "Record",
+      "dbFieldName": "Record",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldq2PUQiV3IwPH0jfY",
       "name": "Method Key",
       "dbFieldName": "Method_Key",
@@ -53,18 +83,6 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fldL7UZ7ZA9Ff9MGiVs",
-      "name": "Task ID",
-      "dbFieldName": "Task_ID",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldgDywkfN5q0U17bYO",
       "name": "Mission ID",
       "dbFieldName": "Mission_ID",
@@ -89,28 +107,10 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fld9vBG2Tm5Wg0dj3Yj",
-      "name": "Recorded At",
-      "dbFieldName": "Recorded_At",
-      "type": "date",
-      "description": null,
-      "options": {
-        "formatting": {
-          "date": "YYYY-MM-DD",
-          "time": "None",
-          "timeZone": "utc"
-        }
-      },
-      "cellValueType": "dateTime",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fld16VmBzNb7AACzq3w",
-      "name": "Record",
-      "dbFieldName": "Record",
-      "type": "longText",
+      "id": "fldL7UZ7ZA9Ff9MGiVs",
+      "name": "Task ID",
+      "dbFieldName": "Task_ID",
+      "type": "singleLineText",
       "description": null,
       "options": {},
       "cellValueType": "string",

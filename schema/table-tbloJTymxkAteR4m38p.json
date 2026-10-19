@@ -5,6 +5,21 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tbloJTymxkAteR4m38p\"",
   "fields": [
     {
+      "id": "flduvCbmVZ5HhPllmyV",
+      "name": "Auto_Update",
+      "dbFieldName": "Auto_Update",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Enabled",
+        "Manual hold"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldMtMwlW0YLPsyajyB",
       "name": "Metric_Key",
       "dbFieldName": "Metric_Key",
@@ -488,21 +503,6 @@
         "Recent",
         "Historical",
         "Unknown"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "flduvCbmVZ5HhPllmyV",
-      "name": "Auto_Update",
-      "dbFieldName": "Auto_Update",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Enabled",
-        "Manual hold"
       ],
       "cellValueType": "string",
       "isLookup": null,

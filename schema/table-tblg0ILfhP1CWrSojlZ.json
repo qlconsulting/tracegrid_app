@@ -5,6 +5,51 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblg0ILfhP1CWrSojlZ\"",
   "fields": [
     {
+      "id": "fld1cZUnoMznECJNvop",
+      "name": "Platform",
+      "dbFieldName": "Platform",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Website",
+        "X",
+        "Facebook",
+        "Instagram",
+        "YouTube",
+        "LinkedIn",
+        "TikTok",
+        "Telegram",
+        "WhatsApp",
+        "Threads",
+        "Bluesky",
+        "Mastodon",
+        "Flickr",
+        "Weibo",
+        "VK",
+        "Other"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldjzioqVf2BBpmG2IU",
+      "name": "Access Check",
+      "dbFieldName": "Access_Check",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Reachable",
+        "Access restricted",
+        "Unavailable"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fld99aWIqElSFHuYKkb",
       "name": "Official Entity Name",
       "dbFieldName": "Official_Entity_Name",
@@ -184,55 +229,6 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fldEP3tTZY5cIEt1J91",
-      "name": "Entity Type",
-      "dbFieldName": "Entity_Type",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Government Portal",
-        "Cabinet Directory",
-        "Ministry or Department",
-        "Government Agency",
-        "Alliance or Organization",
-        "Organization Body",
-        "Territory Administration"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fld1cZUnoMznECJNvop",
-      "name": "Platform",
-      "dbFieldName": "Platform",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Website",
-        "X",
-        "Facebook",
-        "Instagram",
-        "YouTube",
-        "LinkedIn",
-        "TikTok",
-        "Telegram",
-        "WhatsApp",
-        "Threads",
-        "Bluesky",
-        "Mastodon",
-        "Flickr",
-        "Weibo",
-        "VK",
-        "Other"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fld4dH8lfqfLU2grl7h",
       "name": "Verification Method",
       "dbFieldName": "Verification_Method",
@@ -249,15 +245,19 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fldjzioqVf2BBpmG2IU",
-      "name": "Access Check",
-      "dbFieldName": "Access_Check",
+      "id": "fldEP3tTZY5cIEt1J91",
+      "name": "Entity Type",
+      "dbFieldName": "Entity_Type",
       "type": "singleSelect",
       "description": null,
       "options": [
-        "Reachable",
-        "Access restricted",
-        "Unavailable"
+        "Government Portal",
+        "Cabinet Directory",
+        "Ministry or Department",
+        "Government Agency",
+        "Alliance or Organization",
+        "Organization Body",
+        "Territory Administration"
       ],
       "cellValueType": "string",
       "isLookup": null,

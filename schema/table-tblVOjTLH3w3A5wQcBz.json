@@ -5,6 +5,48 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblVOjTLH3w3A5wQcBz\"",
   "fields": [
     {
+      "id": "fldpCCcQ3HnpitWTvC6",
+      "name": "Source Agent",
+      "dbFieldName": "Source_Agent",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldH335arMFwYhPW0JI",
+      "name": "Recorded At",
+      "dbFieldName": "Recorded_At",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "utc"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldb4t7EdAMJ8iSxH7a",
+      "name": "Outcome",
+      "dbFieldName": "Outcome",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldawYsmRnZ4Ptj0rxq",
       "name": "Method Key",
       "dbFieldName": "Method_Key",
@@ -20,18 +62,6 @@
       "id": "fldjo6ZtvrtPsFQsWJW",
       "name": "Methodology",
       "dbFieldName": "Methodology",
-      "type": "longText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldb4t7EdAMJ8iSxH7a",
-      "name": "Outcome",
-      "dbFieldName": "Outcome",
       "type": "longText",
       "description": null,
       "options": {},
@@ -72,36 +102,6 @@
       "description": null,
       "options": {},
       "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldpCCcQ3HnpitWTvC6",
-      "name": "Source Agent",
-      "dbFieldName": "Source_Agent",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldH335arMFwYhPW0JI",
-      "name": "Recorded At",
-      "dbFieldName": "Recorded_At",
-      "type": "date",
-      "description": null,
-      "options": {
-        "formatting": {
-          "date": "YYYY-MM-DD",
-          "time": "None",
-          "timeZone": "utc"
-        }
-      },
-      "cellValueType": "dateTime",
       "isLookup": null,
       "isComputed": null,
       "isMultipleCellValue": false

@@ -41,6 +41,36 @@
       "isMultipleCellValue": false
     },
     {
+      "id": "fldnlEXRgvDUIPxJk0A",
+      "name": "Recorded At",
+      "dbFieldName": "Recorded_At",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "utc"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldlHeTmC92PveeiBvO",
+      "name": "Record",
+      "dbFieldName": "Record",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "flda7eBYKKy42oqaETs",
       "name": "Run ID",
       "dbFieldName": "Run_ID",
@@ -81,36 +111,6 @@
       "name": "Source Agent",
       "dbFieldName": "Source_Agent",
       "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldnlEXRgvDUIPxJk0A",
-      "name": "Recorded At",
-      "dbFieldName": "Recorded_At",
-      "type": "date",
-      "description": null,
-      "options": {
-        "formatting": {
-          "date": "YYYY-MM-DD",
-          "time": "None",
-          "timeZone": "utc"
-        }
-      },
-      "cellValueType": "dateTime",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldlHeTmC92PveeiBvO",
-      "name": "Record",
-      "dbFieldName": "Record",
-      "type": "longText",
       "description": null,
       "options": {},
       "cellValueType": "string",

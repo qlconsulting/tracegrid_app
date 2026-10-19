@@ -5,6 +5,24 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblLNBXWt67hpjasIaG\"",
   "fields": [
     {
+      "id": "flde6XRLxIki81NTJgw",
+      "name": "Value_Kind",
+      "dbFieldName": "Value_Kind",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Reported",
+        "Estimate",
+        "Modelled estimate",
+        "Derived",
+        "Unknown"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldyskfoozWcl1LUOU8",
       "name": "Review_Notes",
       "dbFieldName": "Review_Notes",
@@ -469,24 +487,6 @@
         "Source inaccessible",
         "Conflicting evidence",
         "Not applicable"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "flde6XRLxIki81NTJgw",
-      "name": "Value_Kind",
-      "dbFieldName": "Value_Kind",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Reported",
-        "Estimate",
-        "Modelled estimate",
-        "Derived",
-        "Unknown"
       ],
       "cellValueType": "string",
       "isLookup": null,

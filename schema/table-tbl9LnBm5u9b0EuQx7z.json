@@ -5,9 +5,33 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tbl9LnBm5u9b0EuQx7z\"",
   "fields": [
     {
+      "id": "fldw9tvZgsd3dT44COm",
+      "name": "Method Key",
+      "dbFieldName": "Method_Key",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fld6l3Qn3jyA0Ql8l2P",
       "name": "Methodology",
       "dbFieldName": "Methodology",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldf5jUoM1SEGi0IGi9",
+      "name": "Record",
+      "dbFieldName": "Record",
       "type": "longText",
       "description": null,
       "options": {},
@@ -90,30 +114,6 @@
         }
       },
       "cellValueType": "dateTime",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldf5jUoM1SEGi0IGi9",
-      "name": "Record",
-      "dbFieldName": "Record",
-      "type": "longText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldw9tvZgsd3dT44COm",
-      "name": "Method Key",
-      "dbFieldName": "Method_Key",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,
       "isMultipleCellValue": false

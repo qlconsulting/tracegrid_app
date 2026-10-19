@@ -5,18 +5,6 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblzOXIGprY974XrI4K\"",
   "fields": [
     {
-      "id": "flddsVguYfX9lNZaKCD",
-      "name": "Document Title",
-      "dbFieldName": "Document_Title",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldz85Tz9MAkCeEPlTa",
       "name": "Country Code",
       "dbFieldName": "Country_Code",
@@ -239,16 +227,12 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fldD1d1rdBtrCwWgrNF",
-      "name": "Operational Status",
-      "dbFieldName": "Operational_Status",
-      "type": "singleSelect",
+      "id": "flddsVguYfX9lNZaKCD",
+      "name": "Document Title",
+      "dbFieldName": "Document_Title",
+      "type": "singleLineText",
       "description": null,
-      "options": [
-        "Under Review",
-        "Active Baseline",
-        "Superseded"
-      ],
+      "options": {},
       "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,
@@ -268,6 +252,22 @@
         "Intelligence Reports",
         "Needs Classification",
         "Directory Links"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldD1d1rdBtrCwWgrNF",
+      "name": "Operational Status",
+      "dbFieldName": "Operational_Status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Under Review",
+        "Active Baseline",
+        "Superseded"
       ],
       "cellValueType": "string",
       "isLookup": null,

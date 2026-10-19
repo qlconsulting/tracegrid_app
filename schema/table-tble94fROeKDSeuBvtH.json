@@ -99,6 +99,54 @@
       "isLookup": null,
       "isComputed": null,
       "isMultipleCellValue": false
+    },
+    {
+      "id": "fldzW2wkYCyWaImDiFF",
+      "name": "Allowed Tools",
+      "dbFieldName": "Allowed_Tools",
+      "type": "longText",
+      "description": "GRIDLOCK allow list: the external API/MCP tools this agent may be assessed for (up to 8 variable, drawn here). Seeded from the Mission Tool Map; REFRESH in Teable as the tool map updates. This is the tool axis, distinct from Allowed Tables.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldrBFUSvv0KXDyzr7B",
+      "name": "Allowed Tables",
+      "dbFieldName": "Allowed_Tables",
+      "type": "longText",
+      "description": "The Teable tables this agent is permitted to reference, enforced by GRIDLOCK (router-enforced manifest). Data-access axis, distinct from Allowed Tools. e.g. Local Context/Technical agents: country + PMESII tables; never the tool-mapping table.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld3hRI5rqGY5A1YHFJ",
+      "name": "Primary Tool",
+      "dbFieldName": "Primary_Tool",
+      "type": "singleLineText",
+      "description": "The agent mandated primary API tool: slot 2 of the 2 locked connections (slot 1 = Teable Base API). Used on every run. Set per agent.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldiCLyCsRlikyCvn2J",
+      "name": "Base LLM",
+      "dbFieldName": "Base_LLM",
+      "type": "singleLineText",
+      "description": "The agent encoded reasoning brain (from lib/tracegrid/agents/governance.ts AGENT_ORCHESTRATION). Reference only; code is source of truth. a1/a2/a7/a10/a11=Claude(anthropic), a3/a4/a5=Grok(xai), a6/a8/a9/a12=Gemini(google).",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
     }
   ]
 }

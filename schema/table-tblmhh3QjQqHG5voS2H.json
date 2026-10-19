@@ -1,0 +1,68 @@
+{
+  "id": "tblmhh3QjQqHG5voS2H",
+  "name": "GRIDLOCK",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblmhh3QjQqHG5voS2H\"",
+  "fields": [
+    {
+      "id": "fldzBBj5i7oyLxJP5cs",
+      "name": "Eligible Agents",
+      "dbFieldName": "Eligible_Agents",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld82TOLx55UfZEPcFF",
+      "name": "Enabling Tools Note",
+      "dbFieldName": "Enabling_Tools_Note",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldH4hNfJQHpdNopxZE",
+      "name": "Required Capability",
+      "dbFieldName": "Required_Capability",
+      "type": "longText",
+      "description": "The functional skill an agent must have to serve this input (what the agent must be able to DO).",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldPVDOLMgw3QAkhYOb",
+      "name": "Input Axis",
+      "dbFieldName": "Input_Axis",
+      "type": "singleLineText",
+      "description": "focus | media | feature — which intake axis the input comes from.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld9TCiewMbanSppxwb",
+      "name": "Intake Input",
+      "dbFieldName": "Capability",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

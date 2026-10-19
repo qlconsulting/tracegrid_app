@@ -41,6 +41,18 @@
       "isMultipleCellValue": false
     },
     {
+      "id": "fldQtDVwJoPgNObIaQk",
+      "name": "Military Doctrine",
+      "dbFieldName": "Military_Doctrine",
+      "type": "longText",
+      "description": "Military Doctrine references, citations, excerpts, or research notes relevant to this organization. Fill each domain that applies.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fld28in2nwko7ewHfGz",
       "name": "Document Title",
       "dbFieldName": "Document_Title",
@@ -65,11 +77,11 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fldQtDVwJoPgNObIaQk",
-      "name": "Military Doctrine",
-      "dbFieldName": "Military_Doctrine",
+      "id": "fldupnF1guxc1HFKvsL",
+      "name": "Cyber and Information",
+      "dbFieldName": "Cyber_and_Information",
       "type": "longText",
-      "description": "Military Doctrine references, citations, excerpts, or research notes relevant to this organization. Fill each domain that applies.",
+      "description": "Cyber and Information references, citations, excerpts, or research notes relevant to this organization. Fill each domain that applies.",
       "options": {},
       "cellValueType": "string",
       "isLookup": null,
@@ -130,18 +142,6 @@
       "dbFieldName": "Law_and_Regulation",
       "type": "longText",
       "description": "Law and Regulation references, citations, excerpts, or research notes relevant to this organization. Fill each domain that applies.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldupnF1guxc1HFKvsL",
-      "name": "Cyber and Information",
-      "dbFieldName": "Cyber_and_Information",
-      "type": "longText",
-      "description": "Cyber and Information references, citations, excerpts, or research notes relevant to this organization. Fill each domain that applies.",
       "options": {},
       "cellValueType": "string",
       "isLookup": null,

@@ -5,6 +5,34 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tbl2ipiQ1FyTDDzERQV\"",
   "fields": [
     {
+      "id": "fldpZumD3nNsayu5M1D",
+      "name": "Research Notes",
+      "dbFieldName": "Research_Notes",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld7jirDnEImKGhPxb2",
+      "name": "Operational Status",
+      "dbFieldName": "Operational_Status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Under Review",
+        "Active Baseline",
+        "Superseded"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldZnOzdiq2dVHICbKF",
       "name": "Document Title",
       "dbFieldName": "Document_Title",
@@ -225,34 +253,6 @@
       "isLookup": null,
       "isComputed": null,
       "isMultipleCellValue": true
-    },
-    {
-      "id": "fldpZumD3nNsayu5M1D",
-      "name": "Research Notes",
-      "dbFieldName": "Research_Notes",
-      "type": "longText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fld7jirDnEImKGhPxb2",
-      "name": "Operational Status",
-      "dbFieldName": "Operational_Status",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Under Review",
-        "Active Baseline",
-        "Superseded"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
     },
     {
       "id": "fldcki8tuRzzKPMGNrg",

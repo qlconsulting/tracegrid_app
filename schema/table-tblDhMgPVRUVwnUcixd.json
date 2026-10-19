@@ -5,6 +5,24 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblDhMgPVRUVwnUcixd\"",
   "fields": [
     {
+      "id": "fldfyHEqw3ocUwj04Bu",
+      "name": "Domain",
+      "dbFieldName": "Domain",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "01_Core_Socio_Economics",
+        "02_Digital_Hardware_and_Grid",
+        "03_Media_and_Social_Ecosystem",
+        "04_State_Controls_and_Space",
+        "05_Mobility_and_Demographics"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldJf82ftKH0Nc3pqyS",
       "name": "Metric_Key",
       "dbFieldName": "Metric_Key",
@@ -81,24 +99,6 @@
       "type": "longText",
       "description": null,
       "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldfyHEqw3ocUwj04Bu",
-      "name": "Domain",
-      "dbFieldName": "Domain",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "01_Core_Socio_Economics",
-        "02_Digital_Hardware_and_Grid",
-        "03_Media_and_Social_Ecosystem",
-        "04_State_Controls_and_Space",
-        "05_Mobility_and_Demographics"
-      ],
       "cellValueType": "string",
       "isLookup": null,
       "isComputed": null,

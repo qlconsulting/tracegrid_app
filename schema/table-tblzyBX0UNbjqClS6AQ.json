@@ -5,6 +5,46 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblzyBX0UNbjqClS6AQ\"",
   "fields": [
     {
+      "id": "fldbIPsKzFLjQpFjnHN",
+      "name": "Document Hash/Version",
+      "dbFieldName": "Document_Hash_Version",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldaenSduP1Bx0zHw4I",
+      "name": "Research Notes",
+      "dbFieldName": "Research_Notes",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldHUMETvhiA20ZBQgp",
+      "name": "Operational Status",
+      "dbFieldName": "Operational_Status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Under Review",
+        "Active Baseline",
+        "Superseded"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
       "id": "fldgJDoA97ecm5KJeao",
       "name": "Document Title",
       "dbFieldName": "Document_Title",
@@ -203,18 +243,6 @@
       "isMultipleCellValue": false
     },
     {
-      "id": "fldbIPsKzFLjQpFjnHN",
-      "name": "Document Hash/Version",
-      "dbFieldName": "Document_Hash_Version",
-      "type": "singleLineText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldkjRo0or5an62OwrO",
       "name": "Attachments",
       "dbFieldName": "Attachments",
@@ -225,34 +253,6 @@
       "isLookup": null,
       "isComputed": null,
       "isMultipleCellValue": true
-    },
-    {
-      "id": "fldaenSduP1Bx0zHw4I",
-      "name": "Research Notes",
-      "dbFieldName": "Research_Notes",
-      "type": "longText",
-      "description": null,
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
-      "id": "fldHUMETvhiA20ZBQgp",
-      "name": "Operational Status",
-      "dbFieldName": "Operational_Status",
-      "type": "singleSelect",
-      "description": null,
-      "options": [
-        "Under Review",
-        "Active Baseline",
-        "Superseded"
-      ],
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
     },
     {
       "id": "fldAc5x15OrT5hbJWAG",

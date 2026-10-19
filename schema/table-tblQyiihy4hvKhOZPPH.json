@@ -5,18 +5,6 @@
   "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblQyiihy4hvKhOZPPH\"",
   "fields": [
     {
-      "id": "fldQpbRrr6bZp1nPCnB",
-      "name": "Official Entity Name",
-      "dbFieldName": "Official_Entity_Name",
-      "type": "singleLineText",
-      "description": "Full institution name as stated on the verified official page; preserve the country’s own nomenclature.",
-      "options": {},
-      "cellValueType": "string",
-      "isLookup": null,
-      "isComputed": null,
-      "isMultipleCellValue": false
-    },
-    {
       "id": "fldS7GjGj7bWOqmGEXV",
       "name": "Directory Entity Name",
       "dbFieldName": "Directory_Entity_Name",
@@ -58,6 +46,18 @@
       "dbFieldName": "Functional_Category",
       "type": "singleLineText",
       "description": "Comparison category; does not replace the institution’s official title.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldQpbRrr6bZp1nPCnB",
+      "name": "Official Entity Name",
+      "dbFieldName": "Official_Entity_Name",
+      "type": "singleLineText",
+      "description": "Full institution name as stated on the verified official page; preserve the country’s own nomenclature.",
       "options": {},
       "cellValueType": "string",
       "isLookup": null,
