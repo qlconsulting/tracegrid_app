@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Loader2, Mail, Radio, Square } from 'lucide-react';
 import { ReportDocument } from '@/components/tracegrid/ReportDocument';
 import { RecipientsField, emailSummary } from '@/components/tracegrid/EmailReport';
-import { CORE_AREAS, DECISION_TYPES, DEPTHS, INFORMATION_DOMAIN_SUMMARY, OPTIONAL_FACETS, RECIPIENTS, RUN_CEILING_MS, expertScope, placeProblems, publicHttps, splitEntries, type OptionalFacet, type PlaceProblem, type PremiseStatus } from '@/lib/tracegrid/analyst/information-domain/contract';
+import { countriesByRegion, regions } from '@/vendor/axiom-forge/app/axiom/store/agentState';
+import { CORE_AREAS, DECISION_TYPES, DEPTHS, INFORMATION_DOMAIN_SUMMARY, OPTIONAL_FACETS, RECIPIENTS, RUN_CEILING_MS, expertScope, publicHttps, splitEntries, type OptionalFacet, type PremiseStatus } from '@/lib/tracegrid/analyst/information-domain/contract';
 import { EMAILED_RUN_CEILING_MS, MAX_EMAILED_PDF_BYTES, recipientsProblem, splitRecipients, type DeliveryView } from '@/lib/tracegrid/report-delivery/contract';
 import { cancelEmailedRun, dismissEmailedRun, editIntake, queueEmailedRun, runAsClaim, startRun, stopRun, updateDraft, useFollowDeliveries, useInformationDomainRun, useOpenDeliveries, type Draft, type StoppedRun } from './run-store';
 
@@ -14,6 +15,38 @@ const CEILING_MINUTES = Math.round(RUN_CEILING_MS / 60_000), EMAILED_MINUTES = M
 const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 const input = 'mt-2 w-full rounded-xl border border-slate-700/60 bg-white/[0.03] px-4 py-3 text-sm text-white outline-none placeholder:text-slate-600 focus:border-violet-400/50';
 const select = 'mt-2 block w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200';
+type GeoOption = { value: string; label: string };
+const regionOptions = regions as GeoOption[];
+const countriesByRegionOptions = countriesByRegion as Record<string, GeoOption[]>;
+/** Country choices from Axiom Forge Geographic Context. With no region, every country option stays available so a country-only request can still be sent. */
+function countryOptions(region: string): GeoOption[] {
+  const matched = region ? countriesByRegionOptions[region] : undefined;
+  if (matched) return matched;
+  const seen = new Set<string>(['']);
+  const options: GeoOption[] = [{ value: '', label: '-- Select Country --' }];
+  for (const list of Object.values(countriesByRegionOptions)) for (const option of list) {
+    if (seen.has(option.value)) continue;
+    seen.add(option.value);
+    options.push(option);
+  }
+  return options;
+}
+/** Keeps a draft value that is not in the list visible, so the control shows the string that will be submitted. */
+function optionsWithCurrent(options: GeoOption[], current: string): GeoOption[] {
+  return current && !options.some(option => option.value === current) ? [...options, { value: current, label: current }] : options;
+}
+/** An "Other …" country option already on the Geographic Context lists, such as "Other European Country". */
+function isOtherCountryOption(option: GeoOption): boolean {
+  return option.value.startsWith('Other ') || option.label.startsWith('Other ');
+}
+/** Restores the dropdown from a saved country: a listed value, or a typed name under that region's Other option. */
+function initialCountryChoice(region: string, country: string): { option: string; other: string } {
+  const options = countryOptions(region);
+  if (options.some(option => option.value === country && !isOtherCountryOption(option))) return { option: country, other: '' };
+  const other = options.find(isOtherCountryOption);
+  if (other && (country === other.value || country.trim())) return { option: other.value, other: country === other.value ? '' : country };
+  return { option: country, other: '' };
+}
 const entries = splitEntries;
 const split = (value: string) => entries(value).slice(0, 12);
 
@@ -27,26 +60,6 @@ function Interest({ legend, name, mode, setMode, names, setNames, placeholder }:
       </div>
       {mode === 'named' && <input aria-label={`${legend} names`} value={names} onChange={event => setNames(event.target.value)} placeholder={placeholder} className={input} />}
     </fieldset>
-  );
-}
-
-const FIELD_LABEL: Record<PlaceProblem['field'], string> = { region: 'Region', country: 'Country', locality: 'Locality', location: 'Location' };
-/** The place check's corrections, each with the fixes that resolve it (owner approval, 2026-10-15). */
-/** The id of the corrections for one field, which that field's input names as its description. */
-const correctionId = (field: PlaceProblem['field']) => `ida-place-${field}`;
-/** What an input says of its corrections: invalid while one stands, described by them. */
-const correctionAria = (problems: PlaceProblem[], field: PlaceProblem['field']) => problems.some(problem => problem.field === field) ? { 'aria-invalid': true as const, 'aria-describedby': correctionId(field) } : {};
-function PlaceCorrections({ problems }: { problems: PlaceProblem[] }) {
-  if (!problems.length) return null;
-  return (
-    <ul aria-label="Place corrections" className="mt-3 space-y-2">
-      {problems.map((problem, index) => (
-        <li key={`${problem.field}:${problem.message}`} id={problems.findIndex(item => item.field === problem.field) === index ? correctionId(problem.field) : undefined} className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs leading-5 text-amber-100">
-          <p><span className="font-semibold">{FIELD_LABEL[problem.field]}:</span> {problem.message}</p>
-          {problem.fixes.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{problem.fixes.map(fix => <button key={fix.label} type="button" onClick={() => updateDraft(fix.set as Partial<Draft>)} className="rounded-md border border-amber-400/40 px-2.5 py-1 text-[11px] font-semibold text-amber-50 hover:bg-amber-500/15">{fix.label}</button>)}</div>}
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -123,6 +136,32 @@ export function InformationDomain({ session, email }: { session: string; email: 
   const [region, setRegion] = field('region');
   const [country, setCountry] = field('country');
   const [locality, setLocality] = field('locality');
+  const startingCountry = initialCountryChoice(region, country);
+  const [countryOption, setCountryOption] = useState(startingCountry.option);
+  const [otherCountry, setOtherCountry] = useState(startingCountry.other);
+  const countryChoices = countryOptions(region);
+  const otherSelected = countryChoices.some(option => option.value === countryOption && isOtherCountryOption(option));
+  const submittedCountry = (otherSelected ? otherCountry : countryOption).trim();
+  useEffect(() => {
+    if (country.trim() !== submittedCountry) updateDraft({ country: submittedCountry });
+  }, [country, submittedCountry]);
+  const chooseRegion = (next: string) => {
+    const allowed = new Set(countryOptions(next).map(option => option.value));
+    if (countryOption && !allowed.has(countryOption)) {
+      setCountryOption('');
+      setOtherCountry('');
+      updateDraft({ region: next, country: '' });
+    } else setRegion(next);
+  };
+  const chooseCountry = (next: string) => {
+    setCountryOption(next);
+    const option = countryOptions(region).find(item => item.value === next);
+    if (option && isOtherCountryOption(option)) setCountry(otherCountry.trim());
+    else {
+      setOtherCountry('');
+      setCountry(next);
+    }
+  };
   const [purpose, setPurpose] = field('purpose');
   const [decisionType, setDecisionType] = field('decisionType');
   const [recipient, setRecipient] = field('recipient');
@@ -155,15 +194,12 @@ export function InformationDomain({ session, email }: { session: string; email: 
   useOpenDeliveries(session);
   useFollowDeliveries(deliveries);
   const toggle = (facet: OptionalFacet) => setFacets(facets.includes(facet) ? facets.filter(item => item !== facet) : [...facets, facet]);
-  const scope = useMemo(() => expertScope({ region, country, locality }), [region, country, locality]);
-  // The place check (owner approval, 2026-10-15): a correction before Run, the same the server applies.
-  const corrections = useMemo(() => placeProblems({ region, country, locality }), [region, country, locality]);
+  const scope = useMemo(() => expertScope({ region, country: submittedCountry, locality }), [region, submittedCountry, locality]);
   const missing = [
     subject.trim().length < 2 && 'a subject',
     !scope && 'a region, country or locality',
-    !!locality.trim() && !country.trim() && 'the country the locality is in',
-    [region, country, locality].some(value => value.trim().length === 1) && 'place names of at least two characters',
-    corrections.length > 0 && 'a corrected place (see Geography)',
+    !!locality.trim() && !submittedCountry && 'the country the locality is in',
+    [region, submittedCountry, locality].some(value => value.trim().length === 1) && 'place names of at least two characters',
     split(languages).some(value => value.length < 2 || value.length > 60) && 'languages of 2 to 60 characters',
     [actorNames, audienceNames].some(value => split(value).some(name => name.length > 160)) && 'names of at most 160 characters',
     [include, exclude].some(value => split(value).some(name => name.length > 500)) && 'sources of at most 500 characters',
@@ -179,7 +215,7 @@ export function InformationDomain({ session, email }: { session: string; email: 
     if (busy || queueing || missing.length) return;
     setQueueNotice('');
     const body = {
-      subject: subject.trim(), region: region.trim() || undefined, country: country.trim() || undefined, locality: locality.trim() || undefined,
+      subject: subject.trim(), region: region.trim() || undefined, country: submittedCountry || undefined, locality: locality.trim() || undefined,
       purpose: purpose.trim(), decisionType, recipient, depth, languages: split(languages).slice(0, 6),
       actors: { mode: actorMode, names: actorMode === 'named' ? split(actorNames) : [] },
       audiences: { mode: audienceMode, names: audienceMode === 'named' ? split(audienceNames) : [] },
@@ -220,12 +256,12 @@ export function InformationDomain({ session, email }: { session: string; email: 
         <fieldset>
           <legend className="text-xs font-semibold text-slate-300">Geography</legend>
           <div className="mt-1 grid gap-3 sm:grid-cols-3">
-            <label className="block text-xs text-slate-400">Region<input value={region} onChange={event => setRegion(event.target.value)} maxLength={120} placeholder="e.g. Southeast Asia" className={input} {...correctionAria(corrections, 'region')} /></label>
-            <label className="block text-xs text-slate-400">Country<input value={country} onChange={event => setCountry(event.target.value)} maxLength={100} placeholder="e.g. Laos" className={input} {...correctionAria(corrections, 'country')} /></label>
-            <label className="block text-xs text-slate-400">Locality<input value={locality} onChange={event => setLocality(event.target.value)} maxLength={160} placeholder="e.g. Luang Prabang Province" className={input} {...correctionAria(corrections, 'locality')} /></label>
+            <label className="block text-xs text-slate-400">Region<select value={region} onChange={event => chooseRegion(event.target.value)} className={select}>{optionsWithCurrent(regionOptions, region).map(option => <option key={`${option.value}:${option.label}`} value={option.value}>{option.label}</option>)}</select></label>
+            <label className="block text-xs text-slate-400">Country<select value={countryOption} onChange={event => chooseCountry(event.target.value)} className={select}>{optionsWithCurrent(countryChoices, countryOption).map(option => <option key={`${option.value}:${option.label}`} value={option.value}>{option.label}</option>)}</select></label>
+            <label className="block text-xs text-slate-400">Locality<input value={locality} onChange={event => setLocality(event.target.value)} maxLength={160} placeholder="e.g. Luang Prabang Province" className={input} /></label>
           </div>
+          {otherSelected && <label className="mt-3 block text-xs text-slate-400">Country name<input aria-label="Country name" value={otherCountry} onChange={event => { const next = event.target.value; setOtherCountry(next); setCountry(next.trim()); }} maxLength={100} placeholder="Country name" className={input} /></label>}
           <p className="mt-2 text-xs leading-5 text-slate-400">{scope ? <>The analyst will be a <span className="text-violet-200">{scope.label.toLowerCase().replace(/:.*/, '')}</span> on <span className="text-violet-200">{scope.focus}</span>{scope.within.length ? <> (context: {scope.within.join(', ')})</> : null}.</> : 'Enter at least one. The analyst is an expert at the most specific level you give.'} A locality needs its country, and a named country also loads its latest PMESII reference.</p>
-          <PlaceCorrections problems={corrections} />
         </fieldset>
 
         <label className="block text-xs font-semibold text-slate-300">Purpose and desired output

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Loader2, Mail, Radio, Square } from 'lucide-react';
 import { ReportDocument } from '@/components/tracegrid/ReportDocument';
 import { RecipientsField, emailSummary } from '@/components/tracegrid/EmailReport';
-import { DECISION_TYPES, DEEP_FACETS, DEPTHS, ENTITY_SEARCH_RULES, ENTITY_TYPES, OPTIONAL_FACETS, RECIPIENTS, RUN_CEILING_MS, STATUS_SCOPED_TYPES, SUBJECT_STATUSES, deepLayersAllowed, entityScope, locationProblems, publicHttps, splitEntries, type EntityType, type OptionalFacet, type PlaceProblem, type PremiseStatus, type SubjectStatus } from '@/lib/tracegrid/analyst/entity-search/contract';
+import { DECISION_TYPES, DEEP_FACETS, DEPTHS, ENTITY_SEARCH_RULES, ENTITY_TYPES, OPTIONAL_FACETS, RECIPIENTS, RUN_CEILING_MS, STATUS_SCOPED_TYPES, SUBJECT_STATUSES, deepLayersAllowed, entityScope, publicHttps, splitEntries, type EntityType, type OptionalFacet, type PremiseStatus, type SubjectStatus } from '@/lib/tracegrid/analyst/entity-search/contract';
 import { EMAILED_RUN_CEILING_MS, MAX_EMAILED_PDF_BYTES, recipientsProblem, splitRecipients, type DeliveryView } from '@/lib/tracegrid/report-delivery/contract';
 import { sourceIds, sourceScopeGroups } from '@/lib/tracegrid/source-governance';
 import { cancelEmailedRun, dismissEmailedRun, editIntake, queueEmailedRun, runAsClaim, startRun, stopRun, updateDraft, useFollowDeliveries, useEntitySearchRun, useOpenDeliveries, type Draft, type StoppedRun } from './run-store';
@@ -19,6 +19,111 @@ const input = 'mt-2 w-full rounded-xl border border-slate-700/60 bg-white/[0.03]
 const select = 'mt-2 block w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-200';
 const entries = splitEntries;
 const split = (value: string) => entries(value).slice(0, 16);
+
+/**
+ * Axiom Forge Geographic Context options. Labels and values are copied from
+ * `vendor/axiom-forge/app/axiom/store/agentState.js` (`regions`, `countriesByRegion`)
+ * and the empty country state in `AgentStep1_Identity.jsx`.
+ */
+const LOCATION_REGIONS = [
+  { value: '', label: '-- Select Region --' },
+  { value: 'North America', label: 'North America' },
+  { value: 'Europe', label: 'Europe' },
+  { value: 'Asia-Pacific', label: 'Asia-Pacific' },
+  { value: 'Middle East', label: 'Middle East' },
+  { value: 'Africa', label: 'Africa' },
+  { value: 'Latin America', label: 'Latin America' },
+  { value: 'Global/Multi-Regional', label: 'Global / Multi-Regional' },
+] as const;
+const COUNTRIES_BY_REGION: Record<string, readonly { value: string; label: string }[]> = {
+  'North America': [
+    { value: '', label: '-- Select Country --' },
+    { value: 'United States', label: 'United States' },
+    { value: 'Canada', label: 'Canada' },
+    { value: 'Mexico', label: 'Mexico' },
+  ],
+  Europe: [
+    { value: '', label: '-- Select Country --' },
+    { value: 'United Kingdom', label: 'United Kingdom' },
+    { value: 'Germany', label: 'Germany' },
+    { value: 'France', label: 'France' },
+    { value: 'Italy', label: 'Italy' },
+    { value: 'Spain', label: 'Spain' },
+    { value: 'Poland', label: 'Poland' },
+    { value: 'Netherlands', label: 'Netherlands' },
+    { value: 'Other Europe', label: 'Other European Country' },
+  ],
+  'Asia-Pacific': [
+    { value: '', label: '-- Select Country --' },
+    { value: 'Japan', label: 'Japan' },
+    { value: 'South Korea', label: 'South Korea' },
+    { value: 'Australia', label: 'Australia' },
+    { value: 'India', label: 'India' },
+    { value: 'Singapore', label: 'Singapore' },
+    { value: 'Philippines', label: 'Philippines' },
+    { value: 'Thailand', label: 'Thailand' },
+    { value: 'Other Asia-Pacific', label: 'Other Asia-Pacific Country' },
+  ],
+  'Middle East': [
+    { value: '', label: '-- Select Country --' },
+    { value: 'Israel', label: 'Israel' },
+    { value: 'Saudi Arabia', label: 'Saudi Arabia' },
+    { value: 'United Arab Emirates', label: 'United Arab Emirates' },
+    { value: 'Jordan', label: 'Jordan' },
+    { value: 'Qatar', label: 'Qatar' },
+    { value: 'Other Middle East', label: 'Other Middle East Country' },
+  ],
+  Africa: [
+    { value: '', label: '-- Select Country --' },
+    { value: 'Egypt', label: 'Egypt' },
+    { value: 'South Africa', label: 'South Africa' },
+    { value: 'Kenya', label: 'Kenya' },
+    { value: 'Nigeria', label: 'Nigeria' },
+    { value: 'Other Africa', label: 'Other African Country' },
+  ],
+  'Latin America': [
+    { value: '', label: '-- Select Country --' },
+    { value: 'Brazil', label: 'Brazil' },
+    { value: 'Colombia', label: 'Colombia' },
+    { value: 'Argentina', label: 'Argentina' },
+    { value: 'Chile', label: 'Chile' },
+    { value: 'Other Latin America', label: 'Other Latin American Country' },
+  ],
+  'Global/Multi-Regional': [
+    { value: '', label: 'Global / No Specific Country' },
+  ],
+};
+const COUNTRY_BEFORE_REGION = [{ value: '', label: '-- Select Region First --' }] as const;
+/** An "Other …" country option already on the Geographic Context lists, such as "Other European Country". */
+const isOtherCountryOption = (option: { value: string; label: string }) => option.value.startsWith('Other ') || option.label.startsWith('Other ');
+/** The location line the intake already sends: the parts chosen, in the same comma-separated form a typed value used. */
+const locationLine = (region: string, country: string) => [region.trim(), country.trim()].filter(Boolean).join(', ');
+function locationSelection(value: string): { region: string; country: string; otherName: string } {
+  const text = value.trim();
+  if (!text) return { region: '', country: '', otherName: '' };
+  if (LOCATION_REGIONS.some(option => option.value === text)) return { region: text, country: '', otherName: '' };
+  const splitAt = text.indexOf(', ');
+  if (splitAt > 0) {
+    const region = text.slice(0, splitAt);
+    const country = text.slice(splitAt + 2);
+    const options = COUNTRIES_BY_REGION[region] ?? [];
+    if (!country.includes(', ') && LOCATION_REGIONS.some(option => option.value === region)) {
+      if (options.some(option => option.value === country)) return { region, country, otherName: '' };
+      const other = options.find(isOtherCountryOption);
+      if (other) return { region, country: other.value, otherName: country };
+    }
+  }
+  return { region: '', country: '', otherName: '' };
+}
+/** Region alone is optional and is not sent. An Other option sends the typed country, never the option label. */
+function submittedLocation(region: string, country: string, otherName: string): string {
+  const option = (COUNTRIES_BY_REGION[region] ?? []).find(item => item.value === country);
+  if (option && isOtherCountryOption(option)) {
+    const typed = otherName.trim();
+    return typed ? locationLine(region, typed) : '';
+  }
+  return country.trim() ? locationLine(region, country) : '';
+}
 
 /** The identifier and disambiguator prompts that fit each entity type (analytic standard §3). */
 const TYPE_FIELDS: Record<EntityType, { subject: string; disambiguators: string; identifiers: string }> = {
@@ -40,21 +145,6 @@ function Interest({ legend, name, mode, setMode, names, setNames, placeholder }:
       </div>
       {mode === 'named' && <input aria-label={`${legend} names`} value={names} onChange={event => setNames(event.target.value)} placeholder={placeholder} className={input} />}
     </fieldset>
-  );
-}
-
-/** The place check's corrections for the location line, each with the fixes that resolve it (owner approval, 2026-10-15). */
-function LocationCorrections({ problems }: { problems: PlaceProblem[] }) {
-  if (!problems.length) return null;
-  return (
-    <ul id="es-location-corrections" aria-label="Location corrections" className="mt-2 space-y-2">
-      {problems.map(problem => (
-        <li key={problem.message} className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs leading-5 text-amber-100">
-          <p><span className="font-semibold">Location:</span> {problem.message}</p>
-          {problem.fixes.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{problem.fixes.map(fix => <button key={fix.label} type="button" onClick={() => updateDraft({ locationContext: fix.set.location ?? '' })} className="rounded-md border border-amber-400/40 px-2.5 py-1 text-[11px] font-semibold text-amber-50 hover:bg-amber-500/15">{fix.label}</button>)}</div>}
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -206,12 +296,23 @@ export function EntitySearch({ session, email }: { session: string; email: strin
   const selectedSocialSite = entityType === 'online-account' ? SOCIAL_SITES.find(([id]) => id === socialSite)?.[1] : undefined;
   // Existing search and analyst context carry the site; keep the request contract and source restrictions intact.
   const searchDisambiguators = [selectedSocialSite && `on ${selectedSocialSite}`, disambiguators.trim()].filter(Boolean).join('; ');
-  const scope = useMemo(() => entityScope({ entityType, subject, disambiguators: searchDisambiguators, locationContext }), [entityType, subject, searchDisambiguators, locationContext]);
-  const eligibility = deepLayersAllowed(entityType, statusScoped ? subjectStatus : undefined);
-  const prompts = TYPE_FIELDS[entityType];
-  // The place check on the location line (owner approval, 2026-10-15): a correction before Run, the same the server applies.
   const locationShown = entityType === 'person' || entityType === 'organization' || entityType === 'place';
-  const corrections = useMemo(() => locationShown ? locationProblems(locationContext) : [], [locationShown, locationContext]);
+  const { region: locationRegion, country: locationCountry, otherName } = locationSelection(locationContext);
+  const countryOptions = locationRegion ? (COUNTRIES_BY_REGION[locationRegion] ?? COUNTRY_BEFORE_REGION) : COUNTRY_BEFORE_REGION;
+  const otherSelected = (COUNTRIES_BY_REGION[locationRegion] ?? []).some(option => option.value === locationCountry && isOtherCountryOption(option));
+  const locationSent = locationShown ? submittedLocation(locationRegion, locationCountry, otherName) : '';
+  const selectableStatus: SubjectStatus = subjectStatus === 'minor' ? 'public-figure' : subjectStatus;
+  const scope = useMemo(() => entityScope({ entityType, subject, disambiguators: searchDisambiguators, locationContext: locationSent || undefined }), [entityType, subject, searchDisambiguators, locationSent]);
+  const eligibility = deepLayersAllowed(entityType, statusScoped ? selectableStatus : undefined);
+  const prompts = TYPE_FIELDS[entityType];
+  const chooseRegion = (next: string) => {
+    const stillValid = (COUNTRIES_BY_REGION[next] ?? []).some(option => option.value === locationCountry && option.value);
+    setLocationContext(locationLine(next, stillValid ? locationCountry : ''));
+  };
+  const chooseOtherCountry = (typed: string) => {
+    const other = (COUNTRIES_BY_REGION[locationRegion] ?? []).find(isOtherCountryOption);
+    setLocationContext(locationLine(locationRegion, typed.trim() ? typed : other?.value ?? ''));
+  };
   const missing = [
     subject.trim().length < 2 && 'the entity name, handle or URL',
     entityType === 'online-account' && !selectedSocialSite && 'the social media site',
@@ -220,7 +321,6 @@ export function EntitySearch({ session, email }: { session: string; email: strin
     relationshipMode === 'named' && !split(relationshipNames).length && 'the relationships of interest',
     sourceMode === 'restricted' && !split(include).length && 'the sources to use',
     split(languages).some(value => value.length < 2 || value.length > 60) && 'languages of 2 to 60 characters',
-    corrections.length > 0 && 'a corrected location',
     emailWhenDone && recipientsProblem(emailTo) && 'valid email addresses for the report',
   ].filter(Boolean) as string[];
 
@@ -229,7 +329,7 @@ export function EntitySearch({ session, email }: { session: string; email: strin
   async function resolveEntity(): Promise<EntityResolutionView | null> {
     try {
       const response = await fetch('/api/intake/resolve-entity', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ entityType, subject: subject.trim(), disambiguators: searchDisambiguators || undefined, knownIdentifiers: split(knownIdentifiers), locationContext: locationShown ? locationContext.trim() || undefined : undefined }) });
+        body: JSON.stringify({ entityType, subject: subject.trim(), disambiguators: searchDisambiguators || undefined, knownIdentifiers: split(knownIdentifiers), locationContext: locationSent || undefined }) });
       if (!response.ok) return null;
       return await response.json() as EntityResolutionView;
     } catch { return null; }
@@ -237,8 +337,8 @@ export function EntitySearch({ session, email }: { session: string; email: strin
   /** Start the run, carrying the confirmed base reference (if any) so the billed enrich runs at execution, not here. */
   function proceed(choice: EntityChoice | null) {
     const body = {
-      entityType, subject: subject.trim(), disambiguators: searchDisambiguators || undefined, knownIdentifiers: split(knownIdentifiers), locationContext: locationShown ? locationContext.trim() || undefined : undefined,
-      purpose: purpose.trim(), decisionType, recipient, depth, ...(statusScoped ? { subjectStatus } : {}),
+      entityType, subject: subject.trim(), disambiguators: searchDisambiguators || undefined, knownIdentifiers: split(knownIdentifiers), locationContext: locationSent || undefined,
+      purpose: purpose.trim(), decisionType, recipient, depth, ...(statusScoped ? { subjectStatus: selectableStatus } : {}),
       relationships: { mode: relationshipMode, names: relationshipMode === 'named' ? split(relationshipNames) : [] },
       languages: split(languages).slice(0, 6), sources: { mode: sourceMode, include: sourceMode === 'restricted' ? split(include) : [], exclude: split(exclude) },
       facets, timeframeDays, verifyExpertContext, includeImages,
@@ -315,16 +415,29 @@ export function EntitySearch({ session, email }: { session: string; email: strin
           <label className="block text-xs text-slate-400">Known identifiers (optional)<input value={knownIdentifiers} onChange={event => setKnownIdentifiers(event.target.value)} placeholder={prompts.identifiers} className={input} /></label>
         </div>
         {(entityType === 'person' || entityType === 'organization' || entityType === 'place') && (
-          <div>
-            <label className="block text-xs text-slate-400">Location context{entityType === 'place' ? '' : ' (optional)'}<input value={locationContext} onChange={event => setLocationContext(event.target.value)} maxLength={200} placeholder="Country/locality or coordinates" className={input} {...(corrections.length ? { 'aria-invalid': true as const, 'aria-describedby': 'es-location-corrections' } : {})} /></label>
-            <LocationCorrections problems={corrections} />
-          </div>
+          <fieldset>
+            <legend className="text-xs text-slate-400">Location context</legend>
+            <div className="mt-1 grid gap-3 sm:grid-cols-2">
+              <label className="block text-xs text-slate-400">Region (optional)
+                <select aria-label="Region (optional)" value={locationRegion} onChange={event => chooseRegion(event.target.value)} className={select}>
+                  {LOCATION_REGIONS.map(option => <option key={option.label} value={option.value}>{option.label}</option>)}
+                </select>
+              </label>
+              <label className="block text-xs text-slate-400">Country (optional)
+                <select aria-label="Country (optional)" value={locationCountry} disabled={!locationRegion} onChange={event => setLocationContext(locationLine(locationRegion, event.target.value))} className={`${select} disabled:cursor-not-allowed disabled:opacity-40`}>
+                  {countryOptions.map(option => <option key={option.label} value={option.value}>{option.label}</option>)}
+                </select>
+              </label>
+            </div>
+            {locationContext.trim() && !locationRegion && !locationCountry && <p className="mt-2 text-xs text-slate-400">Location context: {locationContext}</p>}
+            {otherSelected && <label className="mt-3 block text-xs text-slate-400">Country name<input aria-label="Country name" value={otherName} onChange={event => chooseOtherCountry(event.target.value)} maxLength={100} placeholder="Country name" className={input} /></label>}
+          </fieldset>
         )}
         <p className="text-xs leading-5 text-slate-400">{scope.context.length ? <>The investigator will be a <span className="text-violet-200">{scope.label.toLowerCase().replace(/:.*/, '')}</span> scoped to <span className="text-violet-200">{scope.subject}</span> ({scope.context.join('; ')}).</> : <>The investigator will be scoped to <span className="text-violet-200">{scope.subject || 'the subject'}</span> and its domain, sector or region. Add disambiguators to tighten the scope.</>}</p>
 
         {statusScoped && (
           <label className="block text-xs font-semibold text-slate-300">Subject status
-            <select value={subjectStatus} onChange={event => setSubjectStatus(event.target.value as SubjectStatus)} className={select}>{Object.entries(SUBJECT_STATUSES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+            <select value={selectableStatus} onChange={event => setSubjectStatus(event.target.value as SubjectStatus)} className={select}>{(Object.entries(SUBJECT_STATUSES) as [SubjectStatus, string][]).filter(([value]) => value !== 'minor').map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
             <span className="mt-2 block font-normal leading-5 text-slate-400">Sets the safety posture. {deepWithheld ? 'For a private individual or minor, the decision-making, influence, sphere-of-influence, specific-vulnerabilities and conduit layers are withheld; minors are profiled only to what a named lawful purpose strictly requires.' : 'Public figures, public-role holders and organizations receive the full analysis, including the deep layers where the record supports them.'}</span>
           </label>
         )}
