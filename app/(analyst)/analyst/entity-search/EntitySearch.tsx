@@ -7,6 +7,7 @@ import { RecipientsField, emailSummary } from '@/components/tracegrid/EmailRepor
 import { DECISION_TYPES, DEEP_FACETS, DEPTHS, ENTITY_SEARCH_RULES, ENTITY_TYPES, OPTIONAL_FACETS, RECIPIENTS, RUN_CEILING_MS, STATUS_SCOPED_TYPES, SUBJECT_STATUSES, deepLayersAllowed, entityScope, publicHttps, splitEntries, type EntityType, type OptionalFacet, type PremiseStatus, type SubjectStatus } from '@/lib/tracegrid/analyst/entity-search/contract';
 import { EMAILED_RUN_CEILING_MS, MAX_EMAILED_PDF_BYTES, recipientsProblem, splitRecipients, type DeliveryView } from '@/lib/tracegrid/report-delivery/contract';
 import { sourceIds, sourceScopeGroups } from '@/lib/tracegrid/source-governance';
+import { countriesByRegion, regions } from '@/vendor/axiom-forge/app/axiom/store/agentState';
 import { cancelEmailedRun, dismissEmailedRun, editIntake, queueEmailedRun, runAsClaim, startRun, stopRun, updateDraft, useFollowDeliveries, useEntitySearchRun, useOpenDeliveries, type Draft, type StoppedRun } from './run-store';
 
 const FACET_LABELS: Record<OptionalFacet, string> = { sentiment: 'Sentiment (GRIDICON)', 'decision-profile': 'Decision-making profile', influence: 'Influence exposure & susceptibility', sphere: 'Sphere of influence', recommendations: 'Recommendations' };
@@ -21,78 +22,12 @@ const entries = splitEntries;
 const split = (value: string) => entries(value).slice(0, 16);
 
 /**
- * Axiom Forge Geographic Context options. Labels and values are copied from
- * `vendor/axiom-forge/app/axiom/store/agentState.js` (`regions`, `countriesByRegion`)
- * and the empty country state in `AgentStep1_Identity.jsx`.
+ * Geographic Context options shared with Information Domain Analysis.
+ * Country lists follow the geographic combatant command for each region.
+ * The empty country state matches `AgentStep1_Identity.jsx`.
  */
-const LOCATION_REGIONS = [
-  { value: '', label: '-- Select Region --' },
-  { value: 'North America', label: 'North America' },
-  { value: 'Europe', label: 'Europe' },
-  { value: 'Asia-Pacific', label: 'Asia-Pacific' },
-  { value: 'Middle East', label: 'Middle East' },
-  { value: 'Africa', label: 'Africa' },
-  { value: 'Latin America', label: 'Latin America' },
-  { value: 'Global/Multi-Regional', label: 'Global / Multi-Regional' },
-] as const;
-const COUNTRIES_BY_REGION: Record<string, readonly { value: string; label: string }[]> = {
-  'North America': [
-    { value: '', label: '-- Select Country --' },
-    { value: 'United States', label: 'United States' },
-    { value: 'Canada', label: 'Canada' },
-    { value: 'Mexico', label: 'Mexico' },
-  ],
-  Europe: [
-    { value: '', label: '-- Select Country --' },
-    { value: 'United Kingdom', label: 'United Kingdom' },
-    { value: 'Germany', label: 'Germany' },
-    { value: 'France', label: 'France' },
-    { value: 'Italy', label: 'Italy' },
-    { value: 'Spain', label: 'Spain' },
-    { value: 'Poland', label: 'Poland' },
-    { value: 'Netherlands', label: 'Netherlands' },
-    { value: 'Other Europe', label: 'Other European Country' },
-  ],
-  'Asia-Pacific': [
-    { value: '', label: '-- Select Country --' },
-    { value: 'Japan', label: 'Japan' },
-    { value: 'South Korea', label: 'South Korea' },
-    { value: 'Australia', label: 'Australia' },
-    { value: 'India', label: 'India' },
-    { value: 'Singapore', label: 'Singapore' },
-    { value: 'Philippines', label: 'Philippines' },
-    { value: 'Thailand', label: 'Thailand' },
-    { value: 'Other Asia-Pacific', label: 'Other Asia-Pacific Country' },
-  ],
-  'Middle East': [
-    { value: '', label: '-- Select Country --' },
-    { value: 'Israel', label: 'Israel' },
-    { value: 'Saudi Arabia', label: 'Saudi Arabia' },
-    { value: 'United Arab Emirates', label: 'United Arab Emirates' },
-    { value: 'Jordan', label: 'Jordan' },
-    { value: 'Qatar', label: 'Qatar' },
-    { value: 'Other Middle East', label: 'Other Middle East Country' },
-  ],
-  Africa: [
-    { value: '', label: '-- Select Country --' },
-    { value: 'Egypt', label: 'Egypt' },
-    { value: 'South Africa', label: 'South Africa' },
-    { value: 'Kenya', label: 'Kenya' },
-    { value: 'Nigeria', label: 'Nigeria' },
-    { value: 'Other Africa', label: 'Other African Country' },
-  ],
-  'Latin America': [
-    { value: '', label: '-- Select Country --' },
-    { value: 'Brazil', label: 'Brazil' },
-    { value: 'Colombia', label: 'Colombia' },
-    { value: 'Argentina', label: 'Argentina' },
-    { value: 'Chile', label: 'Chile' },
-    { value: 'Other Latin America', label: 'Other Latin American Country' },
-  ],
-  'Global/Multi-Regional': [
-    { value: '', label: 'Global / No Specific Country' },
-  ],
-};
+const LOCATION_REGIONS = regions as readonly { value: string; label: string }[];
+const COUNTRIES_BY_REGION = countriesByRegion as Record<string, readonly { value: string; label: string }[]>;
 const COUNTRY_BEFORE_REGION = [{ value: '', label: '-- Select Region First --' }] as const;
 /** An "Other …" country option already on the Geographic Context lists, such as "Other European Country". */
 const isOtherCountryOption = (option: { value: string; label: string }) => option.value.startsWith('Other ') || option.label.startsWith('Other ');
