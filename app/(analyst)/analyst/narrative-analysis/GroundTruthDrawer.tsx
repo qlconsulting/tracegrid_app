@@ -7,12 +7,10 @@ import type { GroundTruth, SentimentPoint, TimelinePoint } from '@/lib/tracegrid
 function TimelineChart({ points }: { points: TimelinePoint[] }) {
   const max = Math.max(1, ...points.map(point => point.placements));
   return (
-    <div className="flex h-28 items-end gap-1.5">
+    <div className="flex items-end gap-1.5" style={{ height: 120 }}>
       {points.map(point => (
-        <div key={point.week} className="flex flex-1 flex-col items-center gap-1">
-          <div className="flex h-full w-full items-end justify-center">
-            <div className="w-full rounded-t bg-violet-500/60" style={{ height: `${(point.placements / max) * 100}%` }} title={`${point.placements} placements`} />
-          </div>
+        <div key={point.week} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
+          <div className="w-full rounded-t bg-violet-500/60" style={{ height: Math.round(8 + (point.placements / max) * 88) }} title={`${point.placements} placements`} />
           <span className="text-[9px] text-[#626272]">{point.week}</span>
         </div>
       ))}
