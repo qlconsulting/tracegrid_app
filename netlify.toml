@@ -2,7 +2,9 @@
 # Cloudflare D1 remains the journal; this site runs the Next.js app and background functions.
 [build]
   command = "npm run build"
-  # Do not set publish=.next — @netlify/plugin-nextjs owns the Next output.
+  # Required so publish is not the repo root (plugin rejects base===publish).
+  # @netlify/plugin-nextjs rewrites this during onBuild for the Next runtime.
+  publish = ".next"
 
 [build.environment]
   NODE_VERSION = "22"
