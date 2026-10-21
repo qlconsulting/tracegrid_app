@@ -57,6 +57,17 @@ test('the Cloudflare Worker runs every hand-off each minute from its own entry',
   assert.deepEqual(SCHEDULED_HANDOFFS.map(handoff => handoff.path), [MISSION_RUNNER_PATH, TEABLE_BUDGET_PATH, REPORT_DELIVERY_PATH]);
 });
 
+test('Netlify schedules the same minute hand-offs from mission-scheduler', () => {
+  const toml = readFileSync('netlify.toml', 'utf8');
+  assert.match(toml, /\[functions\."mission-scheduler"\]/);
+  assert.match(toml, /schedule = "\* \* \* \* \*"/);
+  assert.match(toml, /^ {2}command = "npm run build"$/m);
+  const entry = readFileSync('workers/netlify-scheduler.ts', 'utf8');
+  assert.match(entry, /runScheduledHandoffs\(/);
+  const build = readFileSync('scripts/build-mission-worker.mjs', 'utf8');
+  assert.match(build, /netlify\/functions\/mission-scheduler\.cjs/);
+});
+
 const localSweep = Symbol.for('tracegrid.local-mission-sweep');
 const stopLocalSweep = (timer?: ReturnType<typeof setInterval>) => { clearInterval(timer); delete (globalThis as Record<symbol, unknown>)[localSweep]; };
 

@@ -5,6 +5,8 @@ import 'server-only';
  * before they are sent. A missing binding fails closed.
  */
 export const JOURNAL_BINDING = 'JOURNAL';
+/** Trace Grid DB on Cloudflare. Stored name remains `test`; this id is the journal Quintin named. */
+export const JOURNAL_DATABASE_ID = 'ac60bb3a-535a-41d6-8466-dbb8c2c2e55a';
 export const JOURNAL_UNAVAILABLE = 'Journal storage is not available. Previously saved data was not read or deleted.';
 
 export interface D1RunMeta { last_row_id?: number; changes?: number }
@@ -17,6 +19,66 @@ export interface JournalDatabase {
   prepare(sql: string): D1Statement;
   batch?(statements: D1Statement[]): Promise<unknown>;
 }
+
+type D1HttpCredentials = { accountId: string; token: string; databaseId: string };
+type D1HttpQueryResult = { results?: Record<string, unknown>[]; success?: boolean; meta?: D1RunMeta; error?: string };
+
+/** Account API token and account id that can query Trace Grid DB over HTTPS (Netlify and local). */
+export function d1HttpCredentials(env: NodeJS.ProcessEnv = process.env): D1HttpCredentials | null {
+  const accountId = env.CLOUDFLARE_ACCOUNT_ID?.trim();
+  const token = (env.CLOUDFLARE_D1_API_TOKEN || env.CLOUDFLARE_API_TOKEN || env.CLOUDFLARE_API_KEY)?.trim();
+  const databaseId = (env.CLOUDFLARE_D1_DATABASE_ID || JOURNAL_DATABASE_ID).trim();
+  if (!accountId || !token || /\s/.test(token) || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(databaseId)) return null;
+  return { accountId, token, databaseId };
+}
+
+function d1HttpError(payload: { errors?: { message?: string }[]; messages?: string[] }, fallback: string) {
+  const message = payload.errors?.[0]?.message || payload.messages?.[0] || fallback;
+  return new Error(message);
+}
+
+/** Speaks the Worker JOURNAL binding shape against Cloudflare's D1 HTTP API. */
+export function createD1HttpDatabase(credentials: D1HttpCredentials, fetchImpl: typeof fetch = fetch): JournalDatabase {
+  async function query(sql: string, params: readonly (string | number | null)[]): Promise<D1HttpQueryResult> {
+    const response = await fetchImpl(
+      `https://api.cloudflare.com/client/v4/accounts/${credentials.accountId}/d1/database/${credentials.databaseId}/query`,
+      {
+        method: 'POST',
+        headers: { authorization: `Bearer ${credentials.token}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ sql, params: [...params] }),
+        signal: AbortSignal.timeout(30_000),
+      },
+    );
+    const payload = await response.json() as { success?: boolean; result?: D1HttpQueryResult[]; errors?: { message?: string }[]; messages?: string[] };
+    if (!response.ok || payload.success === false) throw d1HttpError(payload, `D1 HTTP query failed (HTTP ${response.status})`);
+    const first = payload.result?.[0];
+    if (!first) throw new Error('D1 HTTP query returned no result');
+    if (first.success === false) throw new Error(first.error || 'D1 HTTP statement failed');
+    return first;
+  }
+  return {
+    prepare(sql: string) {
+      let bound: (string | number | null)[] = [];
+      const prepared: D1Statement = {
+        bind(...values: readonly (string | number | null)[]) { bound = [...values]; return prepared; },
+        async all<T extends Record<string, unknown>>() {
+          const result = await query(sql, bound);
+          return { results: (result.results ?? []) as T[] };
+        },
+        async run() {
+          const result = await query(sql, bound);
+          return { success: result.success !== false, meta: result.meta };
+        },
+      };
+      return prepared;
+    },
+    async batch(statements) {
+      for (const statement of statements) await statement.run();
+    },
+  };
+}
+
+let httpDatabase: JournalDatabase | null | undefined;
 
 export type JournalRow = Record<string, unknown> & { id: number };
 export type JournalWrite =
@@ -47,9 +109,10 @@ const UNIQUE: Record<string, string> = {
 let override: JournalDatabase | null | undefined;
 const listeners = new Set<() => void>();
 
-/** Tests inject the database here. Production reads the Worker binding `JOURNAL`. */
+/** Tests inject the database here. Production reads the Worker binding `JOURNAL`, then D1 over HTTP. */
 export function setJournalDatabaseForTests(db: JournalDatabase | null | undefined) {
   override = db;
+  httpDatabase = undefined;
   for (const listener of listeners) listener();
 }
 /** Clears cached clients when a test swaps the database. */
@@ -61,8 +124,11 @@ export function openJournalDatabase(): JournalDatabase | null {
     const loaded = require('@opennextjs/cloudflare') as { getCloudflareContext?: () => { env?: Record<string, unknown> } };
     const binding = loaded.getCloudflareContext?.().env?.JOURNAL;
     if (binding && typeof (binding as JournalDatabase).prepare === 'function') return binding as JournalDatabase;
-  } catch { /* Outside a Worker request the binding is absent, and the call fails closed. */ }
-  return null;
+  } catch { /* Outside a Worker request the binding is absent; Netlify uses D1 HTTP below. */ }
+  if (httpDatabase !== undefined) return httpDatabase;
+  const credentials = d1HttpCredentials();
+  httpDatabase = credentials ? createD1HttpDatabase(credentials) : null;
+  return httpDatabase;
 }
 
 function tableName(table: string): TableName | null {
