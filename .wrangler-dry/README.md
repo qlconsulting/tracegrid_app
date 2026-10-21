@@ -1,1 +1,0 @@
-This folder contains the built output assets for the worker "tracegrid" generated at 2026-10-18T19:47:16.549Z.

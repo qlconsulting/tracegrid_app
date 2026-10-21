@@ -2,6 +2,14 @@
 # Cloudflare D1 remains the journal; this site runs the Next.js app and background functions.
 [build]
   command = "npm run build"
+  # Do not set publish=.next — @netlify/plugin-nextjs owns the Next output.
+
+[build.environment]
+  NODE_VERSION = "22"
+  NPM_FLAGS = "--include=dev"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
 
 # Mission and intake background steps are bundled by scripts/build-mission-worker.mjs before the Next build.
 [functions."mission-step-background"]

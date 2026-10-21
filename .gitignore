@@ -7,6 +7,9 @@ node_modules
 .vercel
 .open-next
 .wrangler
+.wrangler-dry
+.publish-build
+.publish-src.tar
 .dev.vars
 .turbo
 __MACOSX
@@ -68,3 +71,6 @@ __pycache__/
 # Source gzip files are restored from tracked, checksum-verified ASCII archives.
 /src/mission_router/lexicon/english-words.txt.gz
 /vendor/writing-studio-original.tar.gz
+
+# Local Netlify folder
+.netlify

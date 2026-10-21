@@ -81,13 +81,13 @@ Netlify env that the journal needs at runtime (not at build): `CLOUDFLARE_ACCOUN
 
 ### Cloudflare credentials
 
-Several Cloudflare-named secrets exist in the agent environment. Only one of them administers this account.
+TraceGrid account id `c7db2d5973bc1d91a709efef461c862b` is administered by the Cursor TG Master API token (stored off-repo as `CLOUDFLARE_API_TOKEN`). Map that value to Netlify runtime secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_API_KEY`, and `CLOUDFLARE_D1_API_TOKEN`. Do not print it. `GET /user/tokens/verify` can return 401 for this account token; D1 query and zone Worker-route calls with `Authorization: Bearer` still succeed when the token is valid.
 
-- `CLOUDFLARE_API_KEY` is the working account API credential. Map it to `CLOUDFLARE_API_TOKEN` for Wrangler. Do not print it. `GET /user/tokens/verify` returns 401 because it is an account token, not a user token. Account, zone, Pages, and Workers calls with `Authorization: Bearer` succeed.
-- `CLOUDFLARE_MOQ_RELAY_API` is a MoQ relay JWT (`aud` `moq.cloudflare.com`). It cannot read Pages or Workers. Do not use it to deploy.
+- An agent-injected `CLOUDFLARE_API_KEY` may belong to a different Cloudflare account. Prefer the TraceGrid token store / Netlify runtime secrets for D1 and Worker routes.
+- `CLOUDFLARE_MOQ_RELAY_API` is a MoQ relay JWT (`aud` `moq.cloudflare.com`). It cannot read Pages, Workers, or D1. Do not use it to deploy.
 - `COUDFLARE_SECRET_ACCESS_KEY` is misspelled (no U) and is rejected as a bearer and as `X-Auth-Key`.
 
-Pages production and preview env, so that `npm run build` can deploy the Worker: `CLOUDFLARE_ACCOUNT_ID` (plain), `CLOUDFLARE_API_TOKEN` (secret, same credential as `CLOUDFLARE_API_KEY`), `NOCODEBACKEND_API_KEY`, `TEABLE_API_KEY`. Do not load the full provider-secret set into the Pages build environment. A full set makes the build exit 2. `scripts/netlify-build-env.sh` unsets provider secrets from the build process. Unsetting them does not remove them from the deployed Worker.
+Pages / rollback Worker env still needs `CLOUDFLARE_ACCOUNT_ID` (plain) and a TraceGrid-capable `CLOUDFLARE_API_TOKEN` when refreshing the Worker. Do not load the full provider-secret set into the Pages or Netlify build environment. A full set makes the build exit 2. `scripts/netlify-build-env.sh` unsets provider secrets from the build process.
 
 Worker secrets are set with `PUT /accounts/{account_id}/workers/scripts/tracegrid/secrets` as `{ name, text, type: "secret_text" }`. Each put creates a version and keeps prior secrets. `wrangler deploy` does not delete secrets set this way. Paid limit is 128 secrets, 5 KB each. Never patch Worker settings with a partial `bindings` list. That API replaces bindings and can drop secrets.
 
@@ -103,7 +103,7 @@ The app reads Teable through:
 
 The app does not read `TEABLE_API_KEY` or `TEABLE_TRACEGRID_API_KEY` as the table token. `TEABLE_API_KEY` is the full-base Worker token. `TEABLE_AGENTS_API_KEY` is agents-only. Agent completions read that name from `lib/tracegrid/agents/teable-credentials.ts` and refuse a missing key or a copy of the base token. The credit-model list still uses `TEABLE_AI_API_KEY`. Table calls still read `TEABLE_APP_TOKEN`. Those names exist on the Worker because the Netlify values differed from `TEABLE_APP_TOKEN`. `TEABLE_APP_TOKEN` on the Worker is the local `.env` value from the transfer on 2026-10-02. Its suffix did not match the masked Netlify production value, and Netlify would not unmask production. If Teable calls fail with 401, that token is the first thing to replace. Do not invent a value. Ask Quintin for the production token or copy a dev plaintext whose suffix matches the production mask.
 
-The journal does not read `NOCODEBACKEND_API_KEY`, `NCB_SECRET_KEY`, `NCB_INSTANCE`, or `NCB_DATA_API_URL`. Those values are not a fallback. The Worker binding `JOURNAL` is the only journal.
+The journal does not read `NOCODEBACKEND_API_KEY`, `NCB_SECRET_KEY`, `NCB_INSTANCE`, or `NCB_DATA_API_URL`. Those values are not a fallback. On the Worker the binding is `JOURNAL`. On Netlify the same D1 database is opened over HTTP with `CLOUDFLARE_ACCOUNT_ID` plus a D1-capable token (`CLOUDFLARE_D1_API_TOKEN` or `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_API_KEY`).
 
 Provider aliases in `lib/tracegrid/provider-catalog.ts` must match the granted secret name exactly. The important renames, both stored on the Worker:
 
