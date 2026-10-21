@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { TRACEGRID_BASE_ID } from '../lib/tracegrid/access-policy';
-import { JOURNAL_BINDING, createJournalClient } from '../lib/tracegrid/runtime/journal-db';
+import { JOURNAL_BINDING, JOURNAL_DATABASE_ID, createD1HttpDatabase, createJournalClient, d1HttpCredentials, openJournalDatabase, setJournalDatabaseForTests } from '../lib/tracegrid/runtime/journal-db';
 import { createJournalRecords, journalFields } from '../lib/tracegrid/runtime/journal-records';
 import { createRuntimeJournal, splitJournalCell } from '../lib/tracegrid/runtime/journal-store';
 import { openJournalSqlite } from './journal-sqlite';
@@ -88,6 +88,7 @@ test('api_jobs records a digest and refuses a second or unshaped call without st
 
 test('the live journal path uses Trace Grid DB and the Pages config has no D1 binding', () => {
   assert.equal(JOURNAL_BINDING, 'JOURNAL');
+  assert.equal(JOURNAL_DATABASE_ID, 'ac60bb3a-535a-41d6-8466-dbb8c2c2e55a');
   for (const file of ['lib/tracegrid/runtime/teable-io.ts', 'lib/tracegrid/runtime/bootstrap.ts', 'lib/tracegrid/runtime/dispatch-coordination.ts']) {
     const source = readFileSync(file, 'utf8');
     assert.equal(source.includes('nocodebackend'), false, file);
@@ -102,4 +103,69 @@ test('the live journal path uses Trace Grid DB and the Pages config has no D1 bi
   assert.match(worker, /binding = "JOURNAL"/);
   assert.match(worker, /database_id = "ac60bb3a-535a-41d6-8466-dbb8c2c2e55a"/);
   assert.equal(worker.includes('tracegrid-journal'), false);
+});
+
+test('D1 HTTP credentials resolve from the account token names Netlify stores', () => {
+  assert.equal(d1HttpCredentials({} as NodeJS.ProcessEnv), null);
+  assert.equal(d1HttpCredentials({ CLOUDFLARE_ACCOUNT_ID: 'acct', CLOUDFLARE_API_TOKEN: 'tok' } as NodeJS.ProcessEnv)?.databaseId, JOURNAL_DATABASE_ID);
+  assert.equal(d1HttpCredentials({ CLOUDFLARE_ACCOUNT_ID: 'acct', CLOUDFLARE_API_KEY: 'tok' } as NodeJS.ProcessEnv)?.token, 'tok');
+  assert.equal(d1HttpCredentials({ CLOUDFLARE_ACCOUNT_ID: 'acct', CLOUDFLARE_D1_API_TOKEN: 'd1', CLOUDFLARE_API_TOKEN: 'other' } as NodeJS.ProcessEnv)?.token, 'd1');
+  assert.equal(d1HttpCredentials({ CLOUDFLARE_ACCOUNT_ID: 'acct', CLOUDFLARE_API_TOKEN: 'has space' } as NodeJS.ProcessEnv), null);
+});
+
+test('D1 HTTP journal speaks the Worker binding shape against Cloudflare query', async () => {
+  const calls: { url: string; body: string }[] = [];
+  const db = createD1HttpDatabase(
+    { accountId: 'account-1', token: 'token-1', databaseId: JOURNAL_DATABASE_ID },
+    async (input, init) => {
+      const url = String(input);
+      const body = String(init?.body ?? '');
+      calls.push({ url, body });
+      assert.match(url, new RegExp(`/accounts/account-1/d1/database/${JOURNAL_DATABASE_ID}/query$`));
+      assert.equal((init?.headers as Record<string, string>).authorization, 'Bearer token-1');
+      const payload = JSON.parse(body) as { sql: string; params: unknown[] };
+      if (payload.sql.startsWith('SELECT')) {
+        return Response.json({ success: true, result: [{ success: true, results: [{ id: 1, record_key: 'runtime:1' }], meta: { changes: 0, last_row_id: 0 } }] });
+      }
+      return Response.json({ success: true, result: [{ success: true, results: [], meta: { changes: 1, last_row_id: 9 } }] });
+    },
+  );
+  const rows = await db.prepare('SELECT id, record_key FROM runtime_journal WHERE id = ?').bind(1).all<{ id: number; record_key: string }>();
+  assert.deepEqual(rows.results, [{ id: 1, record_key: 'runtime:1' }]);
+  const wrote = await db.prepare('INSERT INTO runtime_journal (record_key) VALUES (?)').bind('runtime:2').run();
+  assert.equal(wrote.meta?.last_row_id, 9);
+  assert.equal(calls.length, 2);
+  const client = createJournalClient(db);
+  const created = await client.create('api_jobs', {
+    job_id: 'invocation-http', idempotency_key: 'invocation:invocation-http', mission_id: 'mission-1', task_id: 'task-1',
+    owner_id: 'ab'.repeat(16), workspace_session_id: null, provider_id: 'example-provider', connection_id: 'connection-1',
+    connection_revision: '1', tool_digest: 'digest-1', approval_ref: null, state: 'dispatched', priority: 0,
+    enqueued_at: '2026-10-17 20:00:00', changed_at: '2026-10-17 20:00:00',
+  });
+  assert.equal(created.ok, true);
+  assert.equal(created.id, 9);
+});
+
+test('openJournalDatabase fails closed without a Worker binding or D1 HTTP credentials', () => {
+  setJournalDatabaseForTests(undefined);
+  const saved = {
+    CLOUDFLARE_ACCOUNT_ID: process.env.CLOUDFLARE_ACCOUNT_ID,
+    CLOUDFLARE_API_TOKEN: process.env.CLOUDFLARE_API_TOKEN,
+    CLOUDFLARE_API_KEY: process.env.CLOUDFLARE_API_KEY,
+    CLOUDFLARE_D1_API_TOKEN: process.env.CLOUDFLARE_D1_API_TOKEN,
+  };
+  try {
+    delete process.env.CLOUDFLARE_ACCOUNT_ID;
+    delete process.env.CLOUDFLARE_API_TOKEN;
+    delete process.env.CLOUDFLARE_API_KEY;
+    delete process.env.CLOUDFLARE_D1_API_TOKEN;
+    setJournalDatabaseForTests(undefined);
+    assert.equal(openJournalDatabase(), null);
+  } finally {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+    setJournalDatabaseForTests(undefined);
+  }
 });

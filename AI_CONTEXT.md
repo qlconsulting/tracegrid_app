@@ -1,12 +1,12 @@
 # TraceGrid AI context
 
-Handoff for ongoing development. Read this before changing the app, its hosting, or its storage. It records how the system works on 2026-10-02 and which constraints are already decided.
+Handoff for ongoing development. Read this before changing the app, its hosting, or its storage. It records how the system works on 2026-10-21 and which constraints are already decided.
 
-Repository: `qlconsulting/tracegrid_app`. Owner: Quintin (`quintin@tracegrid.ai`, GitHub `@qlconsulting`). Production commit at the time of this handoff: `b617748` (`Publish TraceGrid as a Cloudflare Worker`) on `main`.
+Repository: `qlconsulting/tracegrid_app`. Owner: Quintin (`quintin@tracegrid.ai`, GitHub `@qlconsulting`). Production host as of the Netlify front-end cutover: Netlify site `trace-grid` (`e8e3fff3-1a3e-4d49-bed4-792a78266442`) serving `https://tracegrid.ai`. The Cloudflare Worker `tracegrid` is no longer the public front door; Cloudflare D1 remains the journal.
 
 This file describes identifiers, hostnames, and secret **names**. It does not contain secret values. Do not add values, tokens, or journal row contents to this file, to source, to logs, or to chat.
 
-Older docs disagree with this file on hosting. `docs/tracegrid-runtime.md` still says the site runs on Netlify, and `docs/architecture/nocodebackend-api-coordination.md` still lists “create `runtime_journal`” as an open item. For hosting and for the journal, this file is the current account. Those docs remain useful for runtime behavior, learning, and dispatch rules.
+Older docs may still describe the Worker-hosted app. For hosting and for the journal, this file is the current account. Those docs remain useful for runtime behavior, learning, and dispatch rules.
 
 ## What this application is
 
@@ -14,28 +14,27 @@ TraceGrid is the mission-operations app at `https://tracegrid.ai`. Analysts sign
 
 The product split that matters for almost every change:
 
-- **Trace Grid DB** is the live journal and the record of outbound API calls. It is the Cloudflare D1 database id `ac60bb3a-535a-41d6-8466-dbb8c2c2e55a`, Worker binding `JOURNAL`. Cloudflare rejected a rename to "Trace Grid DB" (HTTP 400, error 7400, unrecognized `name`), so the stored name remains `test`. Table `runtime_journal` holds workspace, registry, and dashboard state. Table `api_jobs` must record a provider, analyst, model, or credential call before that call is sent. A call that cannot be recorded is not sent. A missing binding fails closed. The app does not read `NOCODEBACKEND_API_KEY`, `NCB_SECRET_KEY`, `NCB_INSTANCE`, or `NCB_DATA_API_URL`.
-- **Teable** is the cached intelligence layer and the sign-in directory. It holds Users, command sources, combatant media, doctrinal publication references, agent contracts, and learning tables. It is not the live journal. It is not a place to log provider calls.
-- **Cloudflare** serves the site. The public site stays behind Bot Fight Mode.
+- **Trace Grid DB** is the live journal and the record of outbound API calls. It is the Cloudflare D1 database id `ac60bb3a-535a-41d6-8466-dbb8c2c2e55a` (stored name `test`). On the Worker the binding is `JOURNAL`. On Netlify (and local `next` with credentials) the app opens the same database over the Cloudflare D1 HTTP API using `CLOUDFLARE_ACCOUNT_ID` plus `CLOUDFLARE_D1_API_TOKEN` or `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_API_KEY`. Table `runtime_journal` holds workspace, registry, and dashboard state. Table `api_jobs` must record a provider, analyst, model, or credential call before that call is sent. A call that cannot be recorded is not sent. A missing binding and missing HTTP credentials fail closed. The app does not read `NOCODEBACKEND_API_KEY`, `NCB_SECRET_KEY`, `NCB_INSTANCE`, or `NCB_DATA_API_URL`.
+- **Teable** is the cached intelligence layer and the sign-in directory. It holds Users, command sources, combatant media, doctrinal publication references, agent contracts, and learning tables. It is not the live journal. It is not a place to log provider calls. Do not treat `*.teable.app` as the production app.
+- **Netlify** serves the Next.js site. **Cloudflare** holds D1, optional Browser Run / Email Sending REST, and a rollback Worker that must not receive public HTML once Worker routes are removed.
 
 The remote NoCodeBackend instance `777726_tracegrid_1` was left intact. The app no longer calls it.
 
-## Production state on 2026-10-02
+## Production state on 2026-10-21 (Netlify cutover)
 
-The live site is the Cloudflare Worker `tracegrid`, not Netlify and not a Pages Function.
+The live site is Netlify site `trace-grid`, not the Cloudflare Worker and not Teable.
 
 | Surface | What it is |
 | --- | --- |
-| `https://tracegrid.ai` | Worker route `tracegrid.ai/*` (`15c30ff5b77f4b08b4550816608f94c6`). Zone `985f69de303bc058dea7dd5c487b2386`. |
-| `https://www.tracegrid.ai` | Worker route `www.tracegrid.ai/*` (`929f2c30136d4766a3cb248f62f246bb`). |
-| `https://tracegrid.quintin-c7d.workers.dev` | Workers.dev for the same script. Use this when the apex answers a bot challenge to this environment. |
-| `https://tracegrid.pages.dev` | Cloudflare Pages project `tracegrid`. Production branch `main`. Build command `npm run build`. Output directory `dist` contains **static assets only**. |
-| `https://data.tracegrid.ai` | NoCodeBackend Data API. DNS-only A record `129.146.189.183` (not proxied) as of 2026-10-02. Origin certificate is Let’s Encrypt for `data.tracegrid.ai`. |
-| Netlify site `trace-grid` | Site id `e8e3fff3-1a3e-4d49-bed4-792a78266442`. Still has the historical env list. It is not the host. Do not restore `netlify.toml`. |
+| `https://tracegrid.ai` | Netlify production for site `trace-grid` (`e8e3fff3-1a3e-4d49-bed4-792a78266442`). Apex/`www` DNS stay on Netlify. |
+| `https://www.tracegrid.ai` | Same Netlify site. |
+| `https://trace-grid.netlify.app` | Netlify default subdomain for the same site. |
+| Cloudflare Worker `tracegrid` | Rollback only. After cutover, Worker routes on `tracegrid.ai/*` and `www.tracegrid.ai/*` are removed so they do not intercept Netlify. Do not delete the script until Netlify is proven. |
+| `https://tracegrid.pages.dev` | Cloudflare Pages project `tracegrid` (static assets from an older path). Not the app host. |
+| `https://data.tracegrid.ai` | Legacy NoCodeBackend Data API. DNS-only. Not the journal. |
+| Teable `*.teable.app` | App builder / intelligence layer. Not the production front end. |
 
-Account id `c7db2d5973bc1d91a709efef461c862b` (Quintin@tracegrid.ai). The zone is a Free Website. The Workers plan is Workers Paid. Bot Fight Mode (`fight_mode: true`) stays on for the zone. CloudFilt has been removed. Do not put it back.
-
-Apex and `www` DNS A records still point at the old Netlify addresses and are proxied. The Worker routes intercept those hostnames before that origin matters. Do not delete those DNS records unless a later change replaces them on purpose. `data.tracegrid.ai` must stay DNS-only. Re-proxying it puts the Data API back behind the zone challenge, and the dashboard banners return.
+Account id `c7db2d5973bc1d91a709efef461c862b` (Quintin@tracegrid.ai). Apex/`www` DNS still orange-clouds through Cloudflare. Worker routes for `tracegrid.ai/*` and `www.tracegrid.ai/*` were removed on 2026-10-21 so the proxy origin is Netlify, not the Worker. Bot Fight Mode may still challenge non-browser clients (`cf-mitigated: challenge`); a normal browser can pass and reach Netlify. Access in front of Netlify is optional and separate from D1. CloudFilt stays removed. The Worker script `tracegrid` remains for rollback (restore the two zone routes) and must not be deleted until Netlify is proven in daily use.
 
 A signed-in browser that still shows the amber journal banners should reload `https://tracegrid.ai`. The cloud browser used for this handoff had no owner session, so it only confirmed the login page. The journal query itself was confirmed from a Worker (see below).
 
@@ -61,39 +60,34 @@ That DNS change fixed the old Data API. It is not the journal anymore. Do not tu
 
 ## Hosting and build
 
-`npm run build` is `opennextjs-cloudflare build && node scripts/publish-cloudflare-pages.mjs`.
+`npm run build` (and `build:next`) is the Netlify production build: `scripts/netlify-build-env.sh`, restore research data, `scripts/build-mission-worker.mjs` (mission/intake background functions plus `mission-scheduler`), `next build`, absolutize externals. Root `netlify.toml` sets that command and the background-function includes / minute schedule.
 
-`scripts/publish-cloudflare-pages.mjs` copies `.open-next/assets` to `dist` and, when `CLOUDFLARE_API_TOKEN` or `CLOUDFLARE_API_KEY` is present, runs `wrangler deploy --config wrangler.worker.toml`. It does not write `dist/_worker.js`. Pages then uploads static assets. The script deploys the Worker. Custom-domain traffic uses the Worker routes, not the Pages deployment.
+`npm run build:cloudflare` / `deploy:worker` remains the optional OpenNext Cloudflare path: `opennextjs-cloudflare build && node scripts/publish-cloudflare-pages.mjs`. That script is governance-locked (prompt-hardening). Do not edit it without Quintin’s written approval of that exact change. Use it only to refresh the rollback Worker.
 
-Two Wrangler files, on purpose:
+`scripts/publish-cloudflare-pages.mjs` copies `.open-next/assets` to `dist` and, when Cloudflare credentials are present, runs `wrangler deploy --config wrangler.worker.toml`. It does not write `dist/_worker.js`.
 
-- `wrangler.toml` is what Pages reads. It has `pages_build_output_dir = "dist"` and `no_bundle = true`. It must not set `main`. It must not set `minify` (Pages’ Wrangler 3.114.17 rejects it).
-- `wrangler.worker.toml` is the Worker bundle. It has `main = ".open-next/worker.js"`, `minify = true`, assets binding `ASSETS`, and service binding `WORKER_SELF_REFERENCE`. It must not set `pages_build_output_dir`.
+Two Wrangler files remain for the rollback Worker / Pages static upload:
 
-`NODE_ENV` is absent from both `[vars]` sections. Pages injects variables before `npm install`. `NODE_ENV=production` during that install would omit the OpenNext adapter. `.npmrc` is `production=false` so the Pages `npm install` keeps devDependencies.
+- `wrangler.toml` is what Pages reads. It has `pages_build_output_dir = "dist"` and `no_bundle = true`. It must not set `main`.
+- `wrangler.worker.toml` is the Worker bundle (OpenNext entry, `JOURNAL`, `BROWSER`, minute cron). It must not set `pages_build_output_dir`.
 
-Compatibility date `2026-10-01`. Worker flags: `nodejs_compat`, `nodejs_compat_populate_process_env`, `global_fetch_strictly_public`. Worker vars: `URL=https://tracegrid.ai`, `TRACEGRID_POLL_ACTIVE_MS=2000`, `TRACEGRID_POLL_IDLE_MS=5000`, `TRACEGRID_POLL_BACKOFF_MS=15000`.
+`.npmrc` is `production=false` so install keeps build tooling. Do not change the Netlify build to `next build --webpack`. Turbopack is required because `lib/tracegrid/intelligence/invert.ts` imports `node:crypto`. Do not re-add `serverExternalPackages` for `sharp`.
 
-Size limits, already paid for:
+Root Next is pinned in `package.json` (16.4.x with `@opennextjs/cloudflare` 1.20.12 for the optional Worker path). Local installs use pnpm. Netlify may run `npm install`. `package-lock.json`, `yarn.lock`, and `pnpm-lock.yaml` are gitignored. Do not commit them.
 
-- Workers Paid allows 64 MiB uncompressed. There is no compressed limit. The minified Worker is about 26 MiB and starts in tens of milliseconds. Do not spend another change shrinking it unless startup or the 64 MiB limit fails.
-- Pages Functions still cap a generated `_worker.js` at 25.0 MiB (26,214,400 bytes) after Wrangler 3 pretty-prints it. A previous production deploy failed at 35,385,494 bytes. Do not put `_worker.js` back into `dist`. Do not set `no_bundle` and then expect Pages to keep the local bundle. Pages ignores `no_bundle` and recompiles.
-
-`build:next` is the inner Next build: secret strip, restore research data, mission worker, `next build`, absolutize externals. Do not change it to `next build --webpack`. Turbopack is required because `lib/tracegrid/intelligence/invert.ts` imports `node:crypto`. Do not re-add `serverExternalPackages` for `sharp`. Picture compaction does not import `sharp` (Workers cannot load that native addon). `lib/tracegrid/gridlock/semantic.ts` uses turbopackIgnore comments so the NFT tracer does not pull the MiniLM model. The embedder falls back to lexical vectors when the model files or the runtime are missing. `outputFileTracingExcludes` drops `data/models`, `onnxruntime-web`, and `@huggingface`. The graph page loads ECharts with `next/dynamic` and `ssr: false`.
-
-Root Next stays 16.3.8. Do not downgrade it. `vendor/axiom-forge` is on Next 16.2.9. Do not bump that package except by merging the Dependabot change that already targets it. OpenNext is `@opennextjs/cloudflare@1.20.8`. Wrangler in devDependencies is 4.125.0. Local installs use pnpm. Cloudflare Pages runs `npm install`. `package-lock.json`, `yarn.lock`, and `pnpm-lock.yaml` are gitignored. Do not commit them.
+Netlify env that the journal needs at runtime (not at build): `CLOUDFLARE_ACCOUNT_ID`, and a D1-capable `CLOUDFLARE_D1_API_TOKEN` or `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_API_KEY`. PDF printing uses `CLOUDFLARE_BROWSER_RUN_TOKEN` when present, otherwise CustomJS. Netlify injects platform `URL`; do not try to create a site env named `URL` (reserved).
 
 `typescript.ignoreBuildErrors` is true in `next.config.mjs`. A green Pages build does not mean `tsc` is clean. Platform files such as `lib/credentials.ts` and `lib/auth.ts` have had generated type issues. Do not “fix” those by weakening the app’s own types unless the task is those files.
 
 ### Cloudflare credentials
 
-Several Cloudflare-named secrets exist in the agent environment. Only one of them administers this account.
+TraceGrid account id `c7db2d5973bc1d91a709efef461c862b` is administered by the Cursor TG Master API token (stored off-repo as `CLOUDFLARE_API_TOKEN`). Map that value to Netlify runtime secrets `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_API_KEY`, and `CLOUDFLARE_D1_API_TOKEN`. Do not print it. `GET /user/tokens/verify` can return 401 for this account token; D1 query and zone Worker-route calls with `Authorization: Bearer` still succeed when the token is valid.
 
-- `CLOUDFLARE_API_KEY` is the working account API credential. Map it to `CLOUDFLARE_API_TOKEN` for Wrangler. Do not print it. `GET /user/tokens/verify` returns 401 because it is an account token, not a user token. Account, zone, Pages, and Workers calls with `Authorization: Bearer` succeed.
-- `CLOUDFLARE_MOQ_RELAY_API` is a MoQ relay JWT (`aud` `moq.cloudflare.com`). It cannot read Pages or Workers. Do not use it to deploy.
+- An agent-injected `CLOUDFLARE_API_KEY` may belong to a different Cloudflare account. Prefer the TraceGrid token store / Netlify runtime secrets for D1 and Worker routes.
+- `CLOUDFLARE_MOQ_RELAY_API` is a MoQ relay JWT (`aud` `moq.cloudflare.com`). It cannot read Pages, Workers, or D1. Do not use it to deploy.
 - `COUDFLARE_SECRET_ACCESS_KEY` is misspelled (no U) and is rejected as a bearer and as `X-Auth-Key`.
 
-Pages production and preview env, so that `npm run build` can deploy the Worker: `CLOUDFLARE_ACCOUNT_ID` (plain), `CLOUDFLARE_API_TOKEN` (secret, same credential as `CLOUDFLARE_API_KEY`), `NOCODEBACKEND_API_KEY`, `TEABLE_API_KEY`. Do not load the full provider-secret set into the Pages build environment. A full set makes the build exit 2. `scripts/netlify-build-env.sh` unsets provider secrets from the build process. Unsetting them does not remove them from the deployed Worker.
+Pages / rollback Worker env still needs `CLOUDFLARE_ACCOUNT_ID` (plain) and a TraceGrid-capable `CLOUDFLARE_API_TOKEN` when refreshing the Worker. Do not load the full provider-secret set into the Pages or Netlify build environment. A full set makes the build exit 2. `scripts/netlify-build-env.sh` unsets provider secrets from the build process.
 
 Worker secrets are set with `PUT /accounts/{account_id}/workers/scripts/tracegrid/secrets` as `{ name, text, type: "secret_text" }`. Each put creates a version and keeps prior secrets. `wrangler deploy` does not delete secrets set this way. Paid limit is 128 secrets, 5 KB each. Never patch Worker settings with a partial `bindings` list. That API replaces bindings and can drop secrets.
 
@@ -109,7 +103,7 @@ The app reads Teable through:
 
 The app does not read `TEABLE_API_KEY` or `TEABLE_TRACEGRID_API_KEY` as the table token. `TEABLE_API_KEY` is the full-base Worker token. `TEABLE_AGENTS_API_KEY` is agents-only. Agent completions read that name from `lib/tracegrid/agents/teable-credentials.ts` and refuse a missing key or a copy of the base token. The credit-model list still uses `TEABLE_AI_API_KEY`. Table calls still read `TEABLE_APP_TOKEN`. Those names exist on the Worker because the Netlify values differed from `TEABLE_APP_TOKEN`. `TEABLE_APP_TOKEN` on the Worker is the local `.env` value from the transfer on 2026-10-02. Its suffix did not match the masked Netlify production value, and Netlify would not unmask production. If Teable calls fail with 401, that token is the first thing to replace. Do not invent a value. Ask Quintin for the production token or copy a dev plaintext whose suffix matches the production mask.
 
-The journal does not read `NOCODEBACKEND_API_KEY`, `NCB_SECRET_KEY`, `NCB_INSTANCE`, or `NCB_DATA_API_URL`. Those values are not a fallback. The Worker binding `JOURNAL` is the only journal.
+The journal does not read `NOCODEBACKEND_API_KEY`, `NCB_SECRET_KEY`, `NCB_INSTANCE`, or `NCB_DATA_API_URL`. Those values are not a fallback. On the Worker the binding is `JOURNAL`. On Netlify the same D1 database is opened over HTTP with `CLOUDFLARE_ACCOUNT_ID` plus a D1-capable token (`CLOUDFLARE_D1_API_TOKEN` or `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_API_KEY`).
 
 Provider aliases in `lib/tracegrid/provider-catalog.ts` must match the granted secret name exactly. The important renames, both stored on the Worker:
 
@@ -167,7 +161,7 @@ Learning is user-agnostic. Outcomes wait in Trace Grid DB (`runtime_journal`, re
 
 The dead-letter file is `join(tmpdir(), 'tracegrid-dead-letter.json')` from `lib/tracegrid/intelligence/dead-letter.ts`. On a Worker, `tmpdir()` is ephemeral. Do not move that path to a repo file, a Teable table, or a durable object unless Quintin asks.
 
-The minute drain that writes deferred Teable work still lives at `netlify/functions/teable-budget-drain.mjs`, with `mission-step-background.cjs`, `intake-step-background.cjs`, and `mission-scheduler.mjs`. Those files remain in the repo. They are not a Netlify production deploy. Do not delete them as “dead Netlify” without a replacement that preserves the drain, and do not recreate `netlify.toml` to turn them back on.
+Netlify again runs `mission-step-background.mjs`, `intake-step-background.mjs`, and the minute `mission-scheduler.mjs` (ESM / modern Functions runtime). The Teable budget drain and mission hand-offs are posted by that scheduler through `lib/tracegrid/conductor/scheduled-handoffs.ts`. Do not reintroduce Lambda-compat `.cjs` handlers; they hit AWS Lambda’s 4KB environment-variable cap on this site.
 
 Sign-in still reads the Teable Users table `tblPmw8lH6I0avPJ8uX`. The historical runtime table id `tblxoLPeQMQt0CYUwoF` is what the journal SQL strings still name. `lib/tracegrid/runtime/journal-store.ts` translates those SQL shapes into `runtime_journal` filters on Trace Grid DB. Do not point that SQL at a new table id without updating the adapter’s regular expressions.
 

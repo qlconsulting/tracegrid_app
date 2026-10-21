@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
@@ -50,6 +50,99 @@ function inlineMiddlewareManifest() {
 }
 
 inlineMiddlewareManifest();
+
+// Next's Server constructor calls loadManifest(/.next/server/preview-props.json) via getPreviewProps.
+// OpenNext inlines those props on the prerender manifest and then throws for any other manifest path.
+const previewPropsThrow = 'throw new Error(`Unexpected loadManifest(${path2}) call!`)';
+const previewPropsReturnPrefix = 'if(path2.endsWith("/server/preview-props.json"))return';
+
+function previewPropsLiteralBefore(source, throwAt) {
+  const marker = 'preview:{previewModeId:';
+  const previewAt = source.lastIndexOf(marker, throwAt);
+  if (previewAt < 0) return null;
+  const objectAt = previewAt + 'preview:'.length;
+  let depth = 0;
+  for (let index = objectAt; index < throwAt; index += 1) {
+    const character = source[index];
+    if (character === '{') depth += 1;
+    else if (character === '}') {
+      depth -= 1;
+      if (depth === 0) return source.slice(objectAt, index + 1);
+    }
+  }
+  return null;
+}
+
+function patchPreviewPropsLoadManifest(source) {
+  let patched = 0;
+  let already = 0;
+  let cursor = 0;
+  let next = '';
+  while (cursor < source.length) {
+    const throwAt = source.indexOf(previewPropsThrow, cursor);
+    if (throwAt < 0) {
+      next += source.slice(cursor);
+      break;
+    }
+    const lookback = source.slice(Math.max(0, throwAt - 500), throwAt);
+    if (lookback.includes(previewPropsReturnPrefix)) {
+      already += 1;
+      next += source.slice(cursor, throwAt + previewPropsThrow.length);
+      cursor = throwAt + previewPropsThrow.length;
+      continue;
+    }
+    const literal = previewPropsLiteralBefore(source, throwAt);
+    if (!literal || !literal.includes('previewModeSigningKey') || !literal.includes('previewModeEncryptionKey')) {
+      return null;
+    }
+    next += source.slice(cursor, throwAt);
+    next += `${previewPropsReturnPrefix}${literal};`;
+    next += previewPropsThrow;
+    patched += 1;
+    cursor = throwAt + previewPropsThrow.length;
+  }
+  return { source: next, patched, already };
+}
+
+function findOpenNextHandlers(directory, found = []) {
+  if (!existsSync(directory)) return found;
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    if (entry.name === 'node_modules' || entry.name === 'pages-bundle') continue;
+    const full = join(directory, entry.name);
+    if (entry.isDirectory()) findOpenNextHandlers(full, found);
+    else if (entry.name === 'handler.mjs') found.push(full);
+  }
+  return found;
+}
+
+function inlinePreviewProps() {
+  const handlers = findOpenNextHandlers(join(root, '.open-next/server-functions/default'));
+  const targets = handlers.filter((handlerPath) => readFileSync(handlerPath, 'utf8').includes(previewPropsThrow));
+  if (targets.length === 0) {
+    console.log('OpenNext loadManifest does not throw for preview-props.json. Continuing to the governance lock gate.');
+    return;
+  }
+  for (const handlerPath of targets) {
+    const source = readFileSync(handlerPath, 'utf8');
+    const result = patchPreviewPropsLoadManifest(source);
+    if (!result) {
+      console.error(`Could not inline prerender preview props before the loadManifest throw in ${handlerPath}.`);
+      process.exit(1);
+    }
+    if (result.patched === 0) {
+      console.log(`Preview props loadManifest return is already inlined in ${handlerPath}.`);
+      continue;
+    }
+    if (result.source.includes('require(this.middlewareManifestPath)')) {
+      console.error('Preview props patch would leave a dynamic middleware manifest require.');
+      process.exit(1);
+    }
+    writeFileSync(handlerPath, result.source);
+    console.log(`Inlined prerender preview props for ${result.patched} loadManifest throw${result.patched === 1 ? '' : 's'} in ${handlerPath}.`);
+  }
+}
+
+inlinePreviewProps();
 
 // A lock failure stops publication. GitHub branch protection is unavailable on this private plan, so this is the gate that keeps an unlocked commit off the Worker.
 function enforceGovernanceLocks() {
