@@ -34,7 +34,7 @@ The live site is Netlify site `trace-grid`, not the Cloudflare Worker and not Te
 | `https://data.tracegrid.ai` | Legacy NoCodeBackend Data API. DNS-only. Not the journal. |
 | Teable `*.teable.app` | App builder / intelligence layer. Not the production front end. |
 
-Account id `c7db2d5973bc1d91a709efef461c862b` (Quintin@tracegrid.ai). Bot Fight Mode may remain on the Cloudflare zone; Access in front of Netlify is optional and separate from D1. CloudFilt stays removed.
+Account id `c7db2d5973bc1d91a709efef461c862b` (Quintin@tracegrid.ai). Apex/`www` DNS still orange-clouds through Cloudflare. Worker routes for `tracegrid.ai/*` and `www.tracegrid.ai/*` were removed on 2026-10-21 so the proxy origin is Netlify, not the Worker. Bot Fight Mode may still challenge non-browser clients (`cf-mitigated: challenge`); a normal browser can pass and reach Netlify. Access in front of Netlify is optional and separate from D1. CloudFilt stays removed. The Worker script `tracegrid` remains for rollback (restore the two zone routes) and must not be deleted until Netlify is proven in daily use.
 
 A signed-in browser that still shows the amber journal banners should reload `https://tracegrid.ai`. The cloud browser used for this handoff had no owner session, so it only confirmed the login page. The journal query itself was confirmed from a Worker (see below).
 
