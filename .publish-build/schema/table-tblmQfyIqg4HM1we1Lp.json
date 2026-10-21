@@ -1,0 +1,268 @@
+{
+  "id": "tblmQfyIqg4HM1we1Lp",
+  "name": "OIC — Official Sources",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblmQfyIqg4HM1we1Lp\"",
+  "fields": [
+    {
+      "id": "flduweguDdfsqg2VcjA",
+      "name": "Official Entity Name",
+      "dbFieldName": "Official_Entity_Name",
+      "type": "singleLineText",
+      "description": "Full institution name as stated on the verified official page; preserve the country’s own nomenclature.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldiAsl0eCwGdqqPocO",
+      "name": "Directory Entity Name",
+      "dbFieldName": "Directory_Entity_Name",
+      "type": "singleLineText",
+      "description": "Institution name used by the source directory; retained to expose naming differences.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldl8SQXAj9dOhZ1AGg",
+      "name": "Country / Organization",
+      "dbFieldName": "Country_Organization",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldWxxuTeXpuEc27Wcn",
+      "name": "Entity Code",
+      "dbFieldName": "Entity_Code",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldWkL1ZzVNHCtaWV4T",
+      "name": "Functional Category",
+      "dbFieldName": "Functional_Category",
+      "type": "singleLineText",
+      "description": "Comparison category; does not replace the institution’s official title.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld9BcDXmdvZLTofnY2",
+      "name": "Verified URL",
+      "dbFieldName": "Verified_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldYwB6PKzRgCggwYjm",
+      "name": "Official Attribution URL",
+      "dbFieldName": "Official_Attribution_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldJQ2W80xpZlYQH31p",
+      "name": "Attribution Evidence",
+      "dbFieldName": "Attribution_Evidence",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldBWrD8O9zoNJAAopy",
+      "name": "Verified At",
+      "dbFieldName": "Verified_At",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld74LKTCMeHzsuj8y3",
+      "name": "HTTP Status",
+      "dbFieldName": "HTTP_Status",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld564xna0HQtcLkor5",
+      "name": "Resolved URL",
+      "dbFieldName": "Resolved_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld2HvIW9mihk9Q9Jzw",
+      "name": "Official Page Title",
+      "dbFieldName": "Official_Page_Title",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldunzAbbQa8xapeCpr",
+      "name": "Name Evidence",
+      "dbFieldName": "Name_Evidence",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldWIkIB8NlxCGcLjwK",
+      "name": "Notes",
+      "dbFieldName": "Notes",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldoLpocmLEETnpvegl",
+      "name": "Entity Type",
+      "dbFieldName": "Entity_Type",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Government Portal",
+        "Cabinet Directory",
+        "Ministry or Department",
+        "Government Agency",
+        "Alliance or Organization",
+        "Organization Body",
+        "Territory Administration"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldiWBg8kW1ciLVGrib",
+      "name": "Platform",
+      "dbFieldName": "Platform",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Website",
+        "X",
+        "Facebook",
+        "Instagram",
+        "YouTube",
+        "LinkedIn",
+        "TikTok",
+        "Telegram",
+        "WhatsApp",
+        "Threads",
+        "Bluesky",
+        "Mastodon",
+        "Flickr",
+        "Weibo",
+        "VK",
+        "Other"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldeUc8gpnx8fl9WiFR",
+      "name": "Verification Method",
+      "dbFieldName": "Verification_Method",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Official page reviewed",
+        "Official directory and page",
+        "Linked from official website"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldBY0z4YNc9LzFaViO",
+      "name": "Access Check",
+      "dbFieldName": "Access_Check",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Reachable",
+        "Access restricted",
+        "Unavailable"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

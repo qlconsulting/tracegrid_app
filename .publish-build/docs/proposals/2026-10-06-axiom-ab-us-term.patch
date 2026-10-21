@@ -1,0 +1,135 @@
+diff --git a/docs/governance/axiom-forge-optimize-lock.md b/docs/governance/axiom-forge-optimize-lock.md
+index 65cd74b..0667856 100644
+--- a/docs/governance/axiom-forge-optimize-lock.md
++++ b/docs/governance/axiom-forge-optimize-lock.md
+@@ -72,6 +72,8 @@ The lock test also checks this wiring. Removing any of it is a lock violation:
+ 
+ - 2026-10-06. Quintin: "I got the following error message when trying to use the Axiom Forge Optimize interaction. Determine why and fix it without degrading the integrity of the output produced by the interaction", about "The generated mission prompt must fit the 6,000-character description. Your current intake is retained." This entry awaits his approval of the exact patch `docs/proposals/2026-10-06-axiom-optimize-budget.patch`; when he approves, this sentence records his selection and the patch SHA-256. Since `efacabc` the AxiomForge prompt generator runs on `gpt-6.1-sol`, which wrote masters of 6,488 to 6,897 characters for his draft (6,727 in his blocked run) when told only "The master is 20 to 6,000 characters", so the unchanged 6,000-character check in `lib/tracegrid/intake/refinement.ts` rejected every proposal; `gpt-5.6-terra` wrote 3,563 to 3,939. In `axiom-forge/app/api/ai/generation.ts` prompt mode now states the hard 6,000-character limit with a 3,500-character target, keeps the room above the target for user requirements, says a longer master is rejected and never trimmed, lists what the master states once (the objective, the Who, What, When, Where and Why cues with unknowns labeled, every user selection in scope, constraints and exclusions, how the supplemental reference is used, and the deliverable with its section names), and puts collection and verification steps in the task and acceptance checks in the rubric. On his draft `gpt-6.1-sol` masters measured 4,483 to 4,784 characters and kept every required element. Nothing is truncated: a master that still exceeds 6,000 characters fails with the same message and his intake is retained, as `tests/tracegrid-axiom-prompt-budget.test.ts` proves. Formula `axiom-forge-optimize/5`, its runtime fingerprint `a922c65dc360b19d856422b83c4caa79c73c817297086ce0f8435be76abf680e` and optimizer source SHA-256 `b28214fffd8c6d754c5370e237e4616e7312bea27f8783dc344b78a01d2fc742` are unchanged, as are the execution brief, the model and provider, the 4,500-token output limit, the 170-second deadline, the intake gates and every proof test. This change updates only this document's SHA-256 in `tests/tracegrid-axiom-optimize-lock.test.ts`.
+ 
++- 2026-10-06. Quintin: approval of the exact patch `docs/proposals/2026-10-06-axiom-ab-us-term.patch` is awaited; when he approves, this sentence records his selection and the patch SHA-256. The A/B stress proof failed at `d5605ae` before this change: 8,140 of 250,000 foreign-centric missions with no U.S. entity in the request got a brief that named "FBI Crime Data Explorer MCP" or "FBI Crime Data" as an Entity and record research tool, because the formula planned each lane's first and backup tool in connected catalog order without regard to whether the mission names the United States, and both FBI tools are listed for that collector. Formula `axiom-forge-optimize/6` skips a tool whose name names a U.S. entity (by the formula's own U.S. pattern) when planning the first and backup tool for a mission that does not name the United States; the next connected tool in catalog order takes its place, and every connected MCP tool stays available to the Mission Conductor and Planning Agent. Missions that name the United States plan exactly as before. Runtime fingerprint `c61db2c7174f874d9fd12dfbd0eee3102a9153d634cd1358486175c08b1a388a` (it changes only through the formula version, because the fixture catalog names no U.S. tool) and optimizer source SHA-256 `f7f2815a8ebd828fd7a2a8a8c831e86220b367f5e7a4664587afcd8694c4f34a`. The A/B and million proofs expect the same catalog order with U.S.-named tools skipped when the request and mission name name no U.S. entity; every other check, including the U.S.-entity check, is unchanged. The execution brief limit, source scope, GRIDICON, loop bindings, intake gates and model policy are unchanged.
++
+ - 2026-10-06. Quintin: "You have my apporval to make changes to mission flow until  Ican successfully execute a mission". He also directed: "The only point at which the system should stop is when the plan needs to be approved and the mission conductor needs to be either auto curated or user curated thus the user is prompted. No other stops should happen", and that the collectors (Browser Collector, Signal Monitor, Entity Discovery) should be "the first to be defined, tasked and deployed". He then approved the exact amendment text: the temporary standing approval section for mission flow in `.cursor/rules/owner-governance-locks.mdc`, and the two edits to its rules for every agent that make them refer to both standing approvals. He approved it by selecting "Approve this exact text (Recommended)". Approved rule SHA-256 `3d748320895b9b88950e943d67f1e789762facb7d253d21ac482405af8aef3ea`. This entry is the record that section relies on. A change qualifies only under every condition in that section. The approval ends at the first of Quintin's written confirmation that a mission executed successfully, his written revocation, or the end of 2026-10-20, Pacific time; no agent decides on its own that a mission succeeded. Each qualifying change is logged newest first under `## Standing approval ledger` in each affected lock document for Quintin to review. This change also updates the rule and ledger SHA-256 values in `tests/tracegrid-axiom-optimize-lock.test.ts`. Formula `axiom-forge-optimize/5`, its runtime fingerprint and optimizer source SHA-256 `b28214fffd8c6d754c5370e237e4616e7312bea27f8783dc344b78a01d2fc742` remain unchanged.
+ 
+ - 2026-10-03. Quintin: "Standing approval: draft a one-time amendment to the lock rule that pre-approves mission-execution fixes which change no governed decision. Each is still logged in the ledger for me to review afterwards; I approve the amendment text once." Before choosing it he wrote "You have my approval to fix locked code as needed" and "You can apply my approval generously for fix related to ensuring mission execution such as these", referring to fixes such as the Cloudflare Workers fetch redirect mode and link-ingestion failures. He then approved the exact amendment text: the standing approval section for mission-execution fixes in `.cursor/rules/owner-governance-locks.mdc`, and the two edits to its rules for every agent that point to that section. He approved it by selecting "Approve this exact text (Recommended)". Approved rule SHA-256 `175f0917c246e86fbec0461fd840c0e42f7035507222de620465bd7471eba446`. This entry is the record that section relies on. A change qualifies only under every condition in that section. Each qualifying change is logged newest first under `## Standing approval ledger` in each affected lock document for Quintin to review. The standing approval lasts until he revokes it in writing. This change also updates the rule and ledger SHA-256 values in `tests/tracegrid-axiom-optimize-lock.test.ts`. Formula `axiom-forge-optimize/5`, its runtime fingerprint and optimizer source SHA-256 `b28214fffd8c6d754c5370e237e4616e7312bea27f8783dc344b78a01d2fc742` remain unchanged.
+diff --git a/lib/tracegrid/intake/mission-optimize.ts b/lib/tracegrid/intake/mission-optimize.ts
+index 1f49638..8d8c3bd 100644
+--- a/lib/tracegrid/intake/mission-optimize.ts
++++ b/lib/tracegrid/intake/mission-optimize.ts
+@@ -16,7 +16,7 @@ import { stripSuggestionLabels } from './suggestion-labels';
+  * Owner-locked Axiom Forge optimize formula. See docs/governance/axiom-forge-optimize-lock.md.
+  * Only repository owner Quintin may approve a change to this file.
+  */
+-export const OPTIMIZATION_FORMULA = 'axiom-forge-optimize/5';
++export const OPTIMIZATION_FORMULA = 'axiom-forge-optimize/6';
+ /** Same fourteen steps as the locked agentic loop. Kept here so the intake page does not load the execution package. */
+ export const OPTIMIZATION_LOOP = [
+   'Read the assigned mission task', 'Load governing context', 'Review mission feedback',
+@@ -254,8 +254,9 @@ function subjectOf(mission: Mission, objective: string, cues: Record<typeof desc
+   return marks.length ? marks.join(' ') : 'the stated mission';
+ }
+ 
+-function toolPlan(agentId: string, catalog: OptimizationCatalog, connected: Set<string> | null) {
+-  const listed = catalog.providers.filter(provider => provider.kind === 'mcp' && provider.agentIds.includes(agentId));
++/** A mission that does not name the United States is never planned onto a tool named for a U.S. entity. */
++function toolPlan(agentId: string, catalog: OptimizationCatalog, connected: Set<string> | null, skipUsNamed: boolean) {
++  const listed = catalog.providers.filter(provider => provider.kind === 'mcp' && provider.agentIds.includes(agentId) && !(skipUsNamed && unitedStates.test(provider.name)));
+   const usable = connected ? listed.filter(provider => connected.has(provider.id)) : listed;
+   let first = usable[0] ?? null;
+   let backup = usable[1] ?? null;
+@@ -320,7 +321,7 @@ export function buildOptimization(mission: Mission, options: OptimizationOptions
+   for (const contract of collectors) {
+     const covered = inScope.filter(id => contract.sources.includes(id));
+     if (!covered.length) continue;
+-    add(`Curate ${contract.lane}: search ${covered.join(', ')}. ${toolLine(contract.lane, toolPlan(contract.id, catalog, connected), Boolean(connected))}`, 3);
++    add(`Curate ${contract.lane}: search ${covered.join(', ')}. ${toolLine(contract.lane, toolPlan(contract.id, catalog, connected, !local.unitedStates), Boolean(connected))}`, 3);
+   }
+   const shared = inScope.filter(id => collectors.filter(contract => contract.sources.includes(id)).length > 1);
+   if (shared.length) add(`If a lane still loses a source after its retry, the Mission Conductor may re-task that source to another lane above whose contract lists it: ${shared.join(', ')}.`, 3.5);
+@@ -405,7 +406,7 @@ export function optimizationFingerprint(): string {
+ }
+ 
+ /** Changing the formula changes this fingerprint. Updating it requires the owner's written approval. */
+-export const OPTIMIZATION_FINGERPRINT = 'a922c65dc360b19d856422b83c4caa79c73c817297086ce0f8435be76abf680e';
++export const OPTIMIZATION_FINGERPRINT = 'c61db2c7174f874d9fd12dfbd0eee3102a9153d634cd1358486175c08b1a388a';
+ let verified: boolean | null = null;
+ 
+ export function verifyOptimizationFormula() {
+diff --git a/tests/tracegrid-axiom-optimize-lock.test.ts b/tests/tracegrid-axiom-optimize-lock.test.ts
+index 967b6a3..e322697 100644
+--- a/tests/tracegrid-axiom-optimize-lock.test.ts
++++ b/tests/tracegrid-axiom-optimize-lock.test.ts
+@@ -12,11 +12,11 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+ // Frozen hashes. See docs/governance/axiom-forge-optimize-lock.md. Only repository owner Quintin
+ // can approve a change, and the ledger in that document records each approved formula hash.
+ const GOVERNED_HASHES: Record<string, string> = {
+-  'lib/tracegrid/intake/mission-optimize.ts': 'b28214fffd8c6d754c5370e237e4616e7312bea27f8783dc344b78a01d2fc742',
++  'lib/tracegrid/intake/mission-optimize.ts': 'f7f2815a8ebd828fd7a2a8a8c831e86220b367f5e7a4664587afcd8694c4f34a',
+   'tests/tracegrid-mission-optimize.test.ts': 'be2d760711f49874f4f711d11f88975176067f1aaf8a99c885103d5964d47477',
+-  'tests/tracegrid-mission-optimize-million.test.ts': 'aefba3cbc63a5ffaf8ae2b4d144d4afc0b61c9b4714a1adaa0f08e628516d1fa',
+-  'tests/tracegrid-mission-optimize-ab.test.ts': '9b4dfe7e6a8d5f8ee7c808a13000199d3c23d58b1302ed488c0aa197c2648888',
+-  'docs/governance/axiom-forge-optimize-lock.md': '2f2062ae3d11d3833bb0d7ad190be91d029338992e4075e2035076034a86437f',
++  'tests/tracegrid-mission-optimize-million.test.ts': 'be49317bd1af8e7c89f5781030b3135bb61c1265216ce2c5546a2ca9917a033f',
++  'tests/tracegrid-mission-optimize-ab.test.ts': '35dac4953dc388f0bc3f021fda66e78da5f93eda7f05498766ca4f3c42be3265',
++  'docs/governance/axiom-forge-optimize-lock.md': '1b012f33b9ae4780084822d8846c5daf2ea5155bc9b16952c5e19ab21652690e',
+   '.cursor/rules/owner-governance-locks.mdc': '3d748320895b9b88950e943d67f1e789762facb7d253d21ac482405af8aef3ea',
+   '.github/CODEOWNERS': '08e9518ce0d80926abfc1028b208a013bc4530b260df01943e1cc406908a8c7f',
+   '.github/workflows/governance-locks.yml': '990aa23a3644d2295043186569a6d41085c932f5325dd6652786b7025719bf7b',
+diff --git a/tests/tracegrid-mission-optimize-ab.test.ts b/tests/tracegrid-mission-optimize-ab.test.ts
+index 9dd7f28..51e42fe 100644
+--- a/tests/tracegrid-mission-optimize-ab.test.ts
++++ b/tests/tracegrid-mission-optimize-ab.test.ts
+@@ -251,11 +251,11 @@ function policySources(mission: Mission) {
+   const collectable = new Set(collectorIds.flatMap(id => [...agentContract(id).sources]));
+   return sourceIds.filter(id => !privateChannels.has(id) && collectable.has(id));
+ }
+-function usableTools(agentId: string, connected?: readonly string[]) {
+-  return PROVIDERS.filter(provider => provider.kind === 'mcp' && provider.agentIds.includes(agentId) && (!connected || connected.includes(provider.id)));
++function usableTools(agentId: string, connected?: readonly string[], skipUsNamed = false) {
++  return PROVIDERS.filter(provider => provider.kind === 'mcp' && provider.agentIds.includes(agentId) && (!connected || connected.includes(provider.id)) && !(skipUsNamed && usTerms.test(provider.name)));
+ }
+-function expectedTools(agentId: string, connected?: readonly string[]) {
+-  const usable = usableTools(agentId, connected);
++function expectedTools(agentId: string, connected?: readonly string[], skipUsNamed = false) {
++  const usable = usableTools(agentId, connected, skipUsNamed);
+   if (agentId === 'a3') {
+     const rtrvr = usable.find(provider => provider.id === 'rtrvr-mcp');
+     const notte = usable.find(provider => provider.id === 'notte-mcp');
+@@ -435,7 +435,7 @@ export function runShard(arm: 'A' | 'B', start: number, end: number, mode: 'rand
+       if (!covered.length) { if (line) fail('collector outside scope was curated', index); continue; }
+       if (!line) { fail('in-scope collector missing', index); continue; }
+       if (JSON.stringify([...line.sources].sort()) !== JSON.stringify([...covered].sort())) fail('collector sources differ from its contract and scope', index);
+-      const expected = expectedTools(agentId, item.envConnected);
++      const expected = expectedTools(agentId, item.envConnected, !usTerms.test(`${request}\n${before.name ?? ''}`));
+       if (line.first !== expected.first || line.backup !== expected.backup) fail('tool plan differs from connected catalog order', index);
+     }
+     if (!brief.includes(inScope.length ? 'Apply GRIDICON to every validated public quotation' : 'GRIDICON stays off because no public source is in scope.')) fail('GRIDICON line wrong', index);
+diff --git a/tests/tracegrid-mission-optimize-million.test.ts b/tests/tracegrid-mission-optimize-million.test.ts
+index b7a6141..a493ffb 100644
+--- a/tests/tracegrid-mission-optimize-million.test.ts
++++ b/tests/tracegrid-mission-optimize-million.test.ts
+@@ -197,11 +197,12 @@ function preferredSources(mission: Mission) {
+   const focus = new Set<string>(mission.focus ?? []);
+   return new Set<string>(collectorIds.filter(id => agentContract(id).focus.some(item => focus.has(item))).flatMap(id => [...agentContract(id).sources]));
+ }
+-function usableTools(agentId: string, connected?: readonly string[]) {
+-  return PROVIDERS.filter(provider => provider.kind === 'mcp' && provider.agentIds.includes(agentId) && (!connected || connected.includes(provider.id)));
++const usNamed = /\b(?:United States|U\.S\.|USA|Americans?|Washington|Pentagon|Congress|White House|California|Texas|Florida|New York|Seattle|Chicago|Boston|Denver|Austin|Phoenix|Portland|FBI|CIA|NSA|FDA|NASA|CDC|FEMA)\b|(?<!(?:Latin|South|Central) )\bAmerica\b/u;
++function usableTools(agentId: string, connected?: readonly string[], skipUsNamed = false) {
++  return PROVIDERS.filter(provider => provider.kind === 'mcp' && provider.agentIds.includes(agentId) && (!connected || connected.includes(provider.id)) && !(skipUsNamed && usNamed.test(provider.name)));
+ }
+-function expectedTools(agentId: string, connected?: readonly string[]) {
+-  const usable = usableTools(agentId, connected);
++function expectedTools(agentId: string, connected?: readonly string[], skipUsNamed = false) {
++  const usable = usableTools(agentId, connected, skipUsNamed);
+   if (agentId === 'a3') {
+     const rtrvr = usable.find(provider => provider.id === 'rtrvr-mcp');
+     const notte = usable.find(provider => provider.id === 'notte-mcp');
+@@ -382,7 +383,7 @@ export function runShard(start: number, end: number) {
+       if (!line) { fail('in-scope collector missing', index); continue; }
+       if (JSON.stringify([...line.sources].sort()) !== JSON.stringify([...covered].sort())) fail('collector sources differ from its contract and scope', index);
+       if (line.sources.some(id => privateChannels.has(id) || privateWord.test(id))) fail('collector assigned a private channel', index);
+-      const expected = expectedTools(agentId, item.envConnected);
++      const expected = expectedTools(agentId, item.envConnected, !usNamed.test(`${request}\n${before.name ?? ''}`));
+       if (line.first !== expected.first || line.backup !== expected.backup) fail('tool plan differs from connected catalog order', index);
+       for (const name of [line.first, line.backup].filter(Boolean)) if (!usableTools(agentId, item.envConnected).some(provider => provider.name === name)) fail('named a tool that is not a connected MCP tool for that agent', index);
+     }

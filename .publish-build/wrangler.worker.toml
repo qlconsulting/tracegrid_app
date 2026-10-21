@@ -1,0 +1,63 @@
+# Used by scripts/publish-cloudflare-pages.mjs to bundle the OpenNext worker.
+# Pages reads wrangler.toml instead. This file stays a Workers bundle config.
+# Teable API tokens belong in the Cloudflare dashboard, not in this file. The journal is the D1 binding JOURNAL.
+name = "tracegrid"
+account_id = "c7db2d5973bc1d91a709efef461c862b"
+main = "workers/cloudflare-worker.ts"
+compatibility_date = "2026-10-01"
+# enable_request_signal: request.signal aborts when the client goes away, so a long run (an Information Domain
+# Analysis streams for many minutes) stops sending provider calls once its tab is closed.
+compatibility_flags = ["nodejs_compat", "nodejs_compat_populate_process_env", "global_fetch_strictly_public", "enable_request_signal"]
+minify = true
+workers_dev = true
+
+[assets]
+directory = ".open-next/assets"
+binding = "ASSETS"
+
+# A mission drive runs several steps in one request, each parsing and saving the whole mission state. Paid plan maximum.
+[limits]
+cpu_ms = 300000
+
+[[services]]
+binding = "WORKER_SELF_REFERENCE"
+service = "tracegrid"
+
+# Cloudflare Browser Run prints every TraceGrid document to PDF (lib/tracegrid/report-pdf.ts); the Worker then locks,
+# certifies and fingerprints it before it leaves. quickAction() needs a compatibility date of 2026-03-24 or later.
+[browser]
+binding = "BROWSER"
+
+# Trace Grid DB. Cloudflare rejected a rename of this database (HTTP 400, error 7400), so its stored name remains "test".
+# database_id is the database Quintin named for the journal. Do not set preview_database_id.
+[[d1_databases]]
+binding = "JOURNAL"
+database_name = "test"
+database_id = "ac60bb3a-535a-41d6-8466-dbb8c2c2e55a"
+migrations_dir = "migrations"
+
+# The mission sweep and the Teable budget drain run each minute from workers/cloudflare-worker.ts.
+[triggers]
+crons = ["* * * * *"]
+
+# NODE_ENV is intentionally absent. Pages injects these variables before npm install.
+[vars]
+URL = "https://tracegrid.ai"
+TRACEGRID_POLL_ACTIVE_MS = "2000"
+TRACEGRID_POLL_IDLE_MS = "5000"
+TRACEGRID_POLL_BACKOFF_MS = "15000"
+
+# Workers Logs. A deploy that omits this block turns the dashboard setting off.
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+invocation_logs = true
+persist = true
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 1
+persist = true
+
+[observability.issue_detection]
+enabled = true

@@ -1,0 +1,122 @@
+{
+  "id": "tblcZ5JjMcMn2H2aXBS",
+  "name": "Doctrinal Reference Directory",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblcZ5JjMcMn2H2aXBS\"",
+  "fields": [
+    {
+      "id": "fld14ba9aa269cb3c5b",
+      "name": "Document Title",
+      "dbFieldName": "Document_Title",
+      "type": "singleLineText",
+      "description": "Official title or nomenclature of the doctrine, law, regulation or directive.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld0078eea2d31763b5",
+      "name": "Publication Date",
+      "dbFieldName": "Publication_Date",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "None",
+          "timeZone": "utc"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld65bfe9b49fea96d3",
+      "name": "Document ID",
+      "dbFieldName": "Document_ID",
+      "type": "autoNumber",
+      "description": null,
+      "options": {
+        "expression": "AUTO_NUMBER()"
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": true,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldd3e3406cb070e117",
+      "name": "Reference URL / Source Link",
+      "dbFieldName": "Reference_URL_Source_Link",
+      "type": "longText",
+      "description": "Official source, secure document repository or archive link.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldf3a78b93a3f29ba7",
+      "name": "Document Hash/Version",
+      "dbFieldName": "Document_Hash_Version",
+      "type": "singleLineText",
+      "description": "SHA-256 digest or document-version identifier.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld8b5ccb1c8f5d28dd",
+      "name": "Document Type/Category",
+      "dbFieldName": "Document_Type_Category",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Regulatory",
+        "Military Doctrine",
+        "State Law",
+        "Physical Infrastructure Policy",
+        "Intelligence Directive"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld3f41855449521905",
+      "name": "Operational Status",
+      "dbFieldName": "Operational_Status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Active Baseline",
+        "Superseded",
+        "Under Review"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld52bd1469cd2c0563",
+      "name": "Country Code",
+      "dbFieldName": "Country_Code",
+      "type": "singleLineText",
+      "description": "GENC 3-letter country code (the U.S. Government profile of ISO 3166, maintained by NGA), for example USA, AFG, UKR or XKS. A 2-letter GENC code or a country name is converted to the 3-letter code.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+# Cloudflare Pages reads this file. It must not also set `main`.
+# NoCodeBackend keys and Teable API tokens belong in the Cloudflare dashboard, not in this file.
+name = "tracegrid"
+compatibility_date = "2026-10-01"
+compatibility_flags = ["nodejs_compat"]
+pages_build_output_dir = "dist"
+# dist is static assets only. Pages recompiles a _worker.js without minification and
+# rejects the result above 25 MiB, so the publish script deploys the Worker itself.
+no_bundle = true
+
+# NODE_ENV is intentionally absent. Pages injects [vars] before npm install,
+# and NODE_ENV=production would omit the OpenNext adapter.
+[vars]
+URL = "https://tracegrid.ai"
+TRACEGRID_POLL_ACTIVE_MS = "2000"
+TRACEGRID_POLL_IDLE_MS = "5000"
+TRACEGRID_POLL_BACKOFF_MS = "15000"

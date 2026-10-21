@@ -1,0 +1,13 @@
+{
+ "at": "2026-09-27T23:26:15+00:00",
+ "lexicon": "eb58c1d81014",
+ "policy": {
+  "minMissions": 10,
+  "minSubjects": 2,
+  "minConfidence": 0.8,
+  "maxSubjectShare": 0.5,
+  "agentWeight": 0.5,
+  "observedCap": 3.2
+ },
+ "terms": []
+}

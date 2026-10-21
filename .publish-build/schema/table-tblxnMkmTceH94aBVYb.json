@@ -1,0 +1,249 @@
+{
+  "id": "tblxnMkmTceH94aBVYb",
+  "name": "ATT&CK Techniques",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblxnMkmTceH94aBVYb\"",
+  "fields": [
+    {
+      "id": "fld0PRrLCdulqKDFVRR",
+      "name": "Technique ID",
+      "dbFieldName": "Technique_ID",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldlwHqmLQx4C5QY3p7",
+      "name": "Name",
+      "dbFieldName": "Name",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld3YtUFJ2TkRS1M7Yi",
+      "name": "Tactics",
+      "dbFieldName": "Tactics",
+      "type": "link",
+      "description": null,
+      "options": {
+        "relationship": "manyMany",
+        "foreignTableId": "tblWOL2ANagY18ok33J",
+        "lookupFieldId": "fldMYPbszjsVwqAVSMY",
+        "isOneWay": true,
+        "fkHostTableName": "bsefETWqluitbiLBUXL.junction_fld3YtUFJ2TkRS1M7Yi",
+        "selfKeyName": "__fk_radVUetSZCyk8sFDcNr",
+        "foreignKeyName": "__fk_fld3YtUFJ2TkRS1M7Yi"
+      },
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": true
+    },
+    {
+      "id": "fldSFz7q38VSGB94esK",
+      "name": "Is Sub-technique",
+      "dbFieldName": "Is_Sub_technique",
+      "type": "checkbox",
+      "description": null,
+      "options": {},
+      "cellValueType": "boolean",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldTk5CZK72MIpqXs6M",
+      "name": "Official Description",
+      "dbFieldName": "Official_Description",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldZfJKPvWqHlKkSej9",
+      "name": "Analyst Summary",
+      "dbFieldName": "Analyst_Summary",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldjjobbqApb1i8IYT1",
+      "name": "Source URL",
+      "dbFieldName": "Source_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldBJdF49g1IONGvEWN",
+      "name": "Framework Version",
+      "dbFieldName": "Framework_Version",
+      "type": "link",
+      "description": null,
+      "options": {
+        "relationship": "manyOne",
+        "foreignTableId": "tbljc94WfxKQW1NHjsp",
+        "lookupFieldId": "fldHdcKEGzIlZ6LL69P",
+        "isOneWay": true,
+        "fkHostTableName": "bsefETWqluitbiLBUXL.tblxnMkmTceH94aBVYb",
+        "selfKeyName": "__id",
+        "foreignKeyName": "__fk_fldBJdF49g1IONGvEWN"
+      },
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldhLydjJPhKof95Ptq",
+      "name": "STIX ID",
+      "dbFieldName": "STIX_ID",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld9wiWnvBvHajRYacX",
+      "name": "Source Parent ID",
+      "dbFieldName": "Source_Parent_ID",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldPaLjKd1YKYjIFIg1",
+      "name": "Summary Method",
+      "dbFieldName": "Summary_Method",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldSaHicWxyh5lo5NiH",
+      "name": "Platforms",
+      "dbFieldName": "Platforms",
+      "type": "multipleSelect",
+      "description": null,
+      "options": [
+        "Containers",
+        "ESXi",
+        "IaaS",
+        "Identity Provider",
+        "Linux",
+        "Network Devices",
+        "Office Suite",
+        "PRE",
+        "SaaS",
+        "Windows",
+        "macOS"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": true
+    },
+    {
+      "id": "fldMqaRclgvywnKvtdF",
+      "name": "Mitigations",
+      "dbFieldName": "ATT_CK_Mitigations",
+      "type": "link",
+      "description": null,
+      "options": {
+        "relationship": "manyMany",
+        "foreignTableId": "tblNfsQgboig5wNAgDW",
+        "lookupFieldId": "fldWTteLlZlJoGEZPip",
+        "isOneWay": false,
+        "fkHostTableName": "bsefETWqluitbiLBUXL.junction_fldyTkcEtah9MIXnZej_fldMqaRclgvywnKvtdF",
+        "selfKeyName": "__fk_fldyTkcEtah9MIXnZej",
+        "foreignKeyName": "__fk_fldMqaRclgvywnKvtdF",
+        "symmetricFieldId": "fldyTkcEtah9MIXnZej"
+      },
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": true
+    },
+    {
+      "id": "fld6Ob4JjL0Qbh8WVAt",
+      "name": "Baseline Status",
+      "dbFieldName": "Baseline_Status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Active Baseline",
+        "Superseded",
+        "Staged"
+      ],
+      "cellValueType": "string",
+      "isLookup": true,
+      "isComputed": true,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldedL3Kw3UMm7ImvlE",
+      "name": "Import Key",
+      "dbFieldName": "Import_Key",
+      "type": "singleLineText",
+      "description": "Version-scoped source identity; official external ID remains the primary field. Admin import only.",
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld6AmdmoHJT0PmvaNh",
+      "name": "Parent Technique",
+      "dbFieldName": "Parent_Technique",
+      "type": "link",
+      "description": null,
+      "options": {
+        "relationship": "manyOne",
+        "foreignTableId": "tblxnMkmTceH94aBVYb",
+        "lookupFieldId": "fld0PRrLCdulqKDFVRR",
+        "isOneWay": true,
+        "fkHostTableName": "bsefETWqluitbiLBUXL.tblxnMkmTceH94aBVYb",
+        "selfKeyName": "__id",
+        "foreignKeyName": "__fk_fld6AmdmoHJT0PmvaNh"
+      },
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

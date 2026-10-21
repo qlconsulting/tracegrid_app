@@ -1,0 +1,35 @@
+{
+  "generated_at": "2026-09-25T23:54:11.434180+00:00",
+  "iterations": 2300000,
+  "stress_iterations": 2000000,
+  "validation_iterations": 300000,
+  "workers": 4,
+  "total_elapsed_seconds": 135.77,
+  "baseline_accuracy": 0.366108,
+  "baseline_macro_f1": 0.341287,
+  "baseline_macro_f1_ci": [
+    0.333293,
+    0.348018
+  ],
+  "validation_accuracy": 0.36661,
+  "validation_macro_f1": 0.341947,
+  "validation_macro_f1_ci": [
+    0.334786,
+    0.349077
+  ],
+  "stability_mean": 0.927344,
+  "calibration_adjustments": 3,
+  "per_mode": {
+    "none": 0.406331,
+    "typos": 0.279797,
+    "contradictions": 0.387662,
+    "allcaps_mask": 0.406281,
+    "extreme_negations": 0.409646,
+    "combined": 0.296695
+  },
+  "outputs": {
+    "stress_results": "src/stress_results.json",
+    "optimized_lexicon": "src/lexicons/tailored_additions.optimized.txt",
+    "stress_report": "tests/stress_test_report.md"
+  }
+}

@@ -1,0 +1,4141 @@
+{
+ "note": "Generated from lib/tracegrid/provider-catalog.ts by scripts/export-routing-providers.ts; do not edit. MCP tool lists are the documented tools in tool-catalog.json that the app would expose; tools the app withholds are listed as withheld.",
+ "providers": [
+  {
+   "id": "pixeldrive-mcp",
+   "name": "PixelDrive MCP",
+   "kind": "mcp",
+   "description": "Templates, image assets and rendering through the documented Streamable HTTP server. Uses the app-granted Bearer token. Rendering and template changes require authorized tasks; adding this option does not connect it.",
+   "agentIds": [
+    "a8",
+    "a12"
+   ],
+   "toolList": true,
+   "documented": 26,
+   "tools": [
+    {
+     "name": "describe_capabilities",
+     "title": "describe_capabilities",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list_templates",
+     "title": "list_templates",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_template",
+     "title": "get_template",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_template_variables",
+     "title": "get_template_variables",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list_gallery_templates",
+     "title": "list_gallery_templates",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list_fonts",
+     "title": "list_fonts",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list_renders",
+     "title": "list_renders",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "search_photos",
+     "title": "search_photos",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "search_icons",
+     "title": "search_icons",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "attach_image_from_url",
+     "title": "attach_image_from_url",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "create_template",
+     "title": "create_template",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "duplicate_template",
+     "title": "duplicate_template",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "add_element",
+     "title": "add_element",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "add_elements",
+     "title": "add_elements",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "update_element",
+     "title": "update_element",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "duplicate_element",
+     "title": "duplicate_element",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "reorder_element",
+     "title": "reorder_element",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "remove_element",
+     "title": "remove_element",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "update_page",
+     "title": "update_page",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "mark_as_variable",
+     "title": "mark_as_variable",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "align_elements",
+     "title": "align_elements",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "stack_elements",
+     "title": "stack_elements",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "place_relative",
+     "title": "place_relative",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "preview_image",
+     "title": "preview_image",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "generate_image",
+     "title": "generate_image",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "generate_batch",
+     "title": "generate_batch",
+     "effect": "write",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "miromiro-mcp",
+   "name": "MiroMiro MCP",
+   "kind": "mcp",
+   "description": "Public-page code, design tokens, fonts and media. Extraction uses provider credits.",
+   "agentIds": [
+    "a8",
+    "a10"
+   ],
+   "toolList": true,
+   "documented": 9,
+   "tools": [
+    {
+     "name": "extract_code",
+     "title": "extract_code",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "extract_brand",
+     "title": "extract_brand",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "extract_design_tokens",
+     "title": "extract_design_tokens",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "extract_fonts",
+     "title": "extract_fonts",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "extract_videos",
+     "title": "extract_videos",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "extract_audio",
+     "title": "extract_audio",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "extract_lottie",
+     "title": "extract_lottie",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "extract_svgs",
+     "title": "extract_svgs",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "extract_assets",
+     "title": "extract_assets",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "miromiro-api",
+   "name": "MiroMiro API",
+   "kind": "api",
+   "description": "Reviewed GET extraction calls for code, brand, tokens, images, SVG, fonts, video, audio, and Lottie. Each call spends credits and needs an approved task.",
+   "agentIds": [
+    "a8",
+    "a10"
+   ],
+   "toolList": true,
+   "tools": [
+    {
+     "name": "code",
+     "title": "Rebuild one page section as code · 25 credits",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "url",
+       "type": "string"
+      },
+      {
+       "name": "framework",
+       "type": "string",
+       "enum": [
+        "tailwind",
+        "html",
+        "jsx",
+        "vue"
+       ]
+      },
+      {
+       "name": "section",
+       "type": "string",
+       "enum": [
+        "hero",
+        "header",
+        "footer",
+        "pricing",
+        "features",
+        "testimonials",
+        "faq",
+        "cta"
+       ]
+      },
+      {
+       "name": "selector",
+       "type": "string"
+      },
+      {
+       "name": "name",
+       "type": "string"
+      },
+      {
+       "name": "theme",
+       "type": "string",
+       "enum": [
+        "light",
+        "dark"
+       ]
+      },
+      {
+       "name": "fields",
+       "type": "string"
+      },
+      {
+       "name": "render",
+       "type": "boolean"
+      },
+      {
+       "name": "fresh",
+       "type": "boolean"
+      },
+      {
+       "name": "screenshot",
+       "type": "string",
+       "enum": [
+        "true",
+        "full",
+        "false"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "brand",
+     "title": "Read brand colors, logo, and social profiles · 15 credits",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "url",
+       "type": "string"
+      },
+      {
+       "name": "fields",
+       "type": "string"
+      },
+      {
+       "name": "render",
+       "type": "boolean"
+      },
+      {
+       "name": "fresh",
+       "type": "boolean"
+      },
+      {
+       "name": "screenshot",
+       "type": "string",
+       "enum": [
+        "true",
+        "full",
+        "false"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "extract",
+     "title": "Extract the design-token system · 10 credits",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "url",
+       "type": "string"
+      },
+      {
+       "name": "format",
+       "type": "string",
+       "enum": [
+        "json",
+        "css",
+        "tailwind",
+        "dtcg"
+       ]
+      },
+      {
+       "name": "fields",
+       "type": "string"
+      },
+      {
+       "name": "render",
+       "type": "boolean"
+      },
+      {
+       "name": "fresh",
+       "type": "boolean"
+      },
+      {
+       "name": "screenshot",
+       "type": "string",
+       "enum": [
+        "true",
+        "full",
+        "false"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "images",
+     "title": "List images declared on a page · 1 credit",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "url",
+       "type": "string"
+      },
+      {
+       "name": "fields",
+       "type": "string"
+      },
+      {
+       "name": "render",
+       "type": "boolean"
+      },
+      {
+       "name": "fresh",
+       "type": "boolean"
+      },
+      {
+       "name": "screenshot",
+       "type": "string",
+       "enum": [
+        "true",
+        "full",
+        "false"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "svg",
+     "title": "Extract inline and external SVGs · 1 credit",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "url",
+       "type": "string"
+      },
+      {
+       "name": "fields",
+       "type": "string"
+      },
+      {
+       "name": "render",
+       "type": "boolean"
+      },
+      {
+       "name": "fresh",
+       "type": "boolean"
+      },
+      {
+       "name": "screenshot",
+       "type": "string",
+       "enum": [
+        "true",
+        "full",
+        "false"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "fonts",
+     "title": "List font files a page loads · 5 credits",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "url",
+       "type": "string"
+      },
+      {
+       "name": "fields",
+       "type": "string"
+      },
+      {
+       "name": "render",
+       "type": "boolean"
+      },
+      {
+       "name": "fresh",
+       "type": "boolean"
+      },
+      {
+       "name": "screenshot",
+       "type": "string",
+       "enum": [
+        "true",
+        "full",
+        "false"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "videos",
+     "title": "List videos declared on a page · 1 credit",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "url",
+       "type": "string"
+      },
+      {
+       "name": "fields",
+       "type": "string"
+      },
+      {
+       "name": "render",
+       "type": "boolean"
+      },
+      {
+       "name": "fresh",
+       "type": "boolean"
+      },
+      {
+       "name": "screenshot",
+       "type": "string",
+       "enum": [
+        "true",
+        "full",
+        "false"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "audio",
+     "title": "List audio files declared on a page · 1 credit",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "url",
+       "type": "string"
+      },
+      {
+       "name": "fields",
+       "type": "string"
+      },
+      {
+       "name": "render",
+       "type": "boolean"
+      },
+      {
+       "name": "fresh",
+       "type": "boolean"
+      },
+      {
+       "name": "screenshot",
+       "type": "string",
+       "enum": [
+        "true",
+        "full",
+        "false"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "lottie",
+     "title": "List Lottie animations declared on a page · 3 credits",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "url",
+       "type": "string"
+      },
+      {
+       "name": "fields",
+       "type": "string"
+      },
+      {
+       "name": "render",
+       "type": "boolean"
+      },
+      {
+       "name": "fresh",
+       "type": "boolean"
+      },
+      {
+       "name": "screenshot",
+       "type": "string",
+       "enum": [
+        "true",
+        "full",
+        "false"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "paperguide-mcp",
+   "name": "Paperguide MCP",
+   "kind": "mcp",
+   "description": "Requires a Paperguide OAuth access token. Its REST API key is a separate credential.",
+   "agentIds": [
+    "a7",
+    "a6"
+   ],
+   "toolList": false,
+   "tools": []
+  },
+  {
+   "id": "paperguide-api",
+   "name": "Paperguide API",
+   "kind": "api",
+   "description": "Academic search and account usage through the documented REST API. TraceGrid connects directly using its granted PAPER_GUIDE_API_KEY as x-api-key. The Paperguide MCP connection keeps its own OAuth token.",
+   "agentIds": [
+    "a7",
+    "a6"
+   ],
+   "toolList": true,
+   "tools": [
+    {
+     "name": "usage",
+     "title": "Paperguide account usage",
+     "effect": "read",
+     "available": true,
+     "parameters": []
+    },
+    {
+     "name": "search",
+     "title": "Search academic publications",
+     "effect": "read",
+     "available": true,
+     "parameters": [
+      {
+       "name": "query",
+       "type": "string"
+      },
+      {
+       "name": "source",
+       "type": "string",
+       "enum": [
+        "arxiv",
+        "pubmed",
+        "semantic_scholar"
+       ]
+      },
+      {
+       "name": "field_of_study",
+       "type": "string",
+       "enum": [
+        "computer_science",
+        "medicine",
+        "biology",
+        "physics",
+        "chemistry",
+        "mathematics",
+        "engineering",
+        "economics",
+        "psychology",
+        "environmental_science"
+       ]
+      },
+      {
+       "name": "year",
+       "type": "integer"
+      },
+      {
+       "name": "limit",
+       "type": "integer"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rtrvr-mcp",
+   "name": "rtrvr MCP",
+   "kind": "mcp",
+   "description": "Primary web collector. MCP and HTTP share https://mcp.rtrvr.ai/. TraceGrid uses Bearer auth and JSON-RPC discovery. Account checks call get_current_credits. Signed-in Chrome tools, schedules, triggers, and enrichment stay undispatched until a task is approved.",
+   "agentIds": [
+    "a3"
+   ],
+   "toolList": true,
+   "documented": 21,
+   "tools": [
+    {
+     "name": "agent",
+     "title": "agent",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "scrape",
+     "title": "scrape",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_browser_tabs",
+     "title": "get_browser_tabs",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_page_data",
+     "title": "get_page_data",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "take_page_action",
+     "title": "take_page_action",
+     "effect": "write",
+     "available": false
+    },
+    {
+     "name": "planner",
+     "title": "planner",
+     "effect": "write",
+     "available": false
+    },
+    {
+     "name": "act_on_tab",
+     "title": "act_on_tab",
+     "effect": "write",
+     "available": false
+    },
+    {
+     "name": "extract_from_tab",
+     "title": "extract_from_tab",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "crawl_and_extract_from_tab",
+     "title": "crawl_and_extract_from_tab",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "replay_workflow",
+     "title": "replay_workflow",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "schedule",
+     "title": "schedule",
+     "effect": "write",
+     "available": false
+    },
+    {
+     "name": "trigger_setup",
+     "title": "trigger_setup",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "cloud_scrape",
+     "title": "cloud_scrape",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "cloud_agent",
+     "title": "cloud_agent",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "list_skills",
+     "title": "list_skills",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_skill",
+     "title": "get_skill",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "check_results",
+     "title": "check_results",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list_devices",
+     "title": "list_devices",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_current_credits",
+     "title": "get_current_credits",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "upload_file",
+     "title": "upload_file",
+     "effect": "write",
+     "available": false
+    },
+    {
+     "name": "list",
+     "title": "list",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "rtrvr-api",
+   "name": "rtrvr Agent API",
+   "kind": "api",
+   "description": "Explicitly approved agent tasks. May act in browser sessions and uses provider credits. Tool mode stays off, so a task cannot call the account’s other MCP servers, custom tools, or sheets.",
+   "agentIds": [
+    "a3"
+   ],
+   "toolList": true,
+   "tools": [
+    {
+     "name": "agent",
+     "title": "Run an approved rtrvr agent task",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "input",
+       "type": "string"
+      },
+      {
+       "name": "urls",
+       "type": "array"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "notte-mcp",
+   "name": "Notte MCP",
+   "kind": "mcp",
+   "description": "Backup web collector after rtrvr fails, and the reader for a proxy or a page that is hard to navigate. Cloud browser sessions at the supplied MCP URL. The app sends Authorization: Bearer from its NOTTE_API_KEY grant. Tools appear after discovery. A call by an agent records the grant unless that agent’s permission was revoked.",
+   "agentIds": [
+    "a3",
+    "a8"
+   ],
+   "toolList": true,
+   "documented": 35,
+   "tools": [
+    {
+     "name": "list_sessions",
+     "title": "list_sessions",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "session_start",
+     "title": "session_start",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "session_status",
+     "title": "session_status",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_session_script",
+     "title": "get_session_script",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "session_stop",
+     "title": "session_stop",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "session_cookies_set",
+     "title": "session_cookies_set",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "page_observe",
+     "title": "page_observe",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "page_screenshot",
+     "title": "page_screenshot",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "page_execute",
+     "title": "page_execute",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "page_scrape",
+     "title": "page_scrape",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "session_network_logs",
+     "title": "session_network_logs",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "session_replay",
+     "title": "session_replay",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "upload_session_file",
+     "title": "upload_session_file",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "list_session_files",
+     "title": "list_session_files",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "download_session_file",
+     "title": "download_session_file",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "agent_start",
+     "title": "agent_start",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "agent_status",
+     "title": "agent_status",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_script",
+     "title": "get_script",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "agent_stop",
+     "title": "agent_stop",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "list_agents",
+     "title": "list_agents",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "function_create",
+     "title": "function_create",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "list_functions",
+     "title": "list_functions",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "function_run_start",
+     "title": "function_run_start",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "vault_create",
+     "title": "vault_create",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "vault_credentials_add",
+     "title": "vault_credentials_add",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "vault_credentials_get",
+     "title": "vault_credentials_get",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list_vaults",
+     "title": "list_vaults",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "profile_create",
+     "title": "profile_create",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "profile_list",
+     "title": "profile_list",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "persona_create",
+     "title": "persona_create",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "get_usage",
+     "title": "get_usage",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "anything_start",
+     "title": "anything_start",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "scrape_webpage",
+     "title": "scrape_webpage",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "search_web",
+     "title": "search_web",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "scrape_from_html",
+     "title": "scrape_from_html",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "creator-insights-mcp",
+   "name": "Creator Insights MCP",
+   "kind": "mcp",
+   "description": "Hosted MCP at the canonical API endpoint. TraceGrid connects directly using its granted CREATOR_INSIGHTS_API_KEY as Authorization: Bearer. The stdio package radix-creator-insights-mcp is not published and is not spawned here. Tools appear after authenticated discovery.",
+   "agentIds": [
+    "a4",
+    "a7",
+    "a12"
+   ],
+   "toolList": false,
+   "tools": []
+  },
+  {
+   "id": "search1api-mcp",
+   "name": "Search1API MCP",
+   "kind": "mcp",
+   "description": "Hosted web search, news, page reads, sitemaps, and trends. TraceGrid connects directly using its granted SEARCH_ONE_API_KEY as Authorization: Bearer. Tools appear after discovery.",
+   "agentIds": [
+    "a7"
+   ],
+   "toolList": true,
+   "documented": 5,
+   "tools": [
+    {
+     "name": "search",
+     "title": "search",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "news",
+     "title": "news",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "crawl",
+     "title": "crawl",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "sitemap",
+     "title": "sitemap",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "trending",
+     "title": "trending",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "rival-ads-mcp",
+   "name": "Rival Ads MCP",
+   "kind": "mcp",
+   "description": "Competitor monitors, projects, ad movement, and swipe files. The app sends Authorization: Bearer from its RIVAL_ADDS_API_KEY grant. Tools appear after discovery.",
+   "agentIds": [
+    "a7"
+   ],
+   "toolList": true,
+   "documented": 16,
+   "tools": [
+    {
+     "name": "list_workspaces",
+     "title": "list_workspaces",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list_monitors",
+     "title": "list_monitors",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_monitor",
+     "title": "get_monitor",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_project",
+     "title": "get_project",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_monitor_ads",
+     "title": "get_monitor_ads",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list_monitor_analyses",
+     "title": "list_monitor_analyses",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list_projects",
+     "title": "list_projects",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "create_project",
+     "title": "create_project",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "list_library_ads",
+     "title": "list_library_ads",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "save_library_ad",
+     "title": "save_library_ad",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "create_library_folder",
+     "title": "create_library_folder",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "create_monitor",
+     "title": "create_monitor",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "update_monitor",
+     "title": "update_monitor",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "request_monitor_sync",
+     "title": "request_monitor_sync",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "get_monitor_sync",
+     "title": "get_monitor_sync",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "update_report_share",
+     "title": "update_report_share",
+     "effect": "write",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "rival-ads-api",
+   "name": "Rival Ads API",
+   "kind": "api",
+   "description": "Versioned REST API for the same workspace. The workspace read is the connection check. Writes require an approved task. Sync returns a job to poll.",
+   "agentIds": [
+    "a7"
+   ],
+   "toolList": true,
+   "tools": [
+    {
+     "name": "workspace",
+     "title": "Read the Rival Ads workspace",
+     "effect": "read",
+     "available": true,
+     "parameters": []
+    },
+    {
+     "name": "list-monitors",
+     "title": "List monitors",
+     "effect": "read",
+     "available": true,
+     "parameters": [
+      {
+       "name": "cursor",
+       "type": "string"
+      },
+      {
+       "name": "limit",
+       "type": "integer"
+      }
+     ]
+    },
+    {
+     "name": "create-monitor",
+     "title": "Create a monitor",
+     "effect": "write",
+     "available": true,
+     "parameters": []
+    },
+    {
+     "name": "get-monitor",
+     "title": "Read a monitor",
+     "effect": "read",
+     "available": true,
+     "parameters": [
+      {
+       "name": "monitorId",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "update-monitor",
+     "title": "Update a monitor",
+     "effect": "write",
+     "available": true,
+     "parameters": [
+      {
+       "name": "monitorId",
+       "type": "string"
+      },
+      {
+       "name": "regions",
+       "type": "array"
+      },
+      {
+       "name": "defaultRegion",
+       "type": "string"
+      },
+      {
+       "name": "projectId",
+       "type": "string"
+      },
+      {
+       "name": "name",
+       "type": "string"
+      },
+      {
+       "name": "facebookPageUrl",
+       "type": "string"
+      },
+      {
+       "name": "googleDomain",
+       "type": "string"
+      },
+      {
+       "name": "tiktokAdvertiser",
+       "type": "string"
+      },
+      {
+       "name": "linkedinAdvertiser",
+       "type": "string"
+      },
+      {
+       "name": "isActive",
+       "type": "boolean"
+      },
+      {
+       "name": "alertsEnabled",
+       "type": "boolean"
+      },
+      {
+       "name": "clearHistory",
+       "type": "boolean"
+      }
+     ]
+    },
+    {
+     "name": "delete-monitor",
+     "title": "Delete a monitor",
+     "effect": "write",
+     "available": true,
+     "parameters": [
+      {
+       "name": "monitorId",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "monitor-ads",
+     "title": "Read ad movement",
+     "effect": "read",
+     "available": true,
+     "parameters": [
+      {
+       "name": "monitorId",
+       "type": "string"
+      },
+      {
+       "name": "period",
+       "type": "string",
+       "enum": [
+        "day",
+        "week",
+        "month"
+       ]
+      },
+      {
+       "name": "region",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "monitor-analyses",
+     "title": "Read stored strategy analyses",
+     "effect": "read",
+     "available": true,
+     "parameters": [
+      {
+       "name": "monitorId",
+       "type": "string"
+      },
+      {
+       "name": "limit",
+       "type": "integer"
+      }
+     ]
+    },
+    {
+     "name": "request-sync",
+     "title": "Enqueue a monitor sync",
+     "effect": "write",
+     "available": true,
+     "parameters": [
+      {
+       "name": "monitorId",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "get-sync",
+     "title": "Read a monitor sync job",
+     "effect": "read",
+     "available": true,
+     "parameters": [
+      {
+       "name": "monitorId",
+       "type": "string"
+      },
+      {
+       "name": "jobId",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "list-projects",
+     "title": "List projects",
+     "effect": "read",
+     "available": true,
+     "parameters": []
+    },
+    {
+     "name": "create-project",
+     "title": "Create a project",
+     "effect": "write",
+     "available": true,
+     "parameters": [
+      {
+       "name": "name",
+       "type": "string"
+      },
+      {
+       "name": "locale",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "get-project",
+     "title": "Read a project",
+     "effect": "read",
+     "available": true,
+     "parameters": [
+      {
+       "name": "projectId",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "update-project",
+     "title": "Update a project",
+     "effect": "write",
+     "available": true,
+     "parameters": [
+      {
+       "name": "projectId",
+       "type": "string"
+      },
+      {
+       "name": "name",
+       "type": "string"
+      },
+      {
+       "name": "locale",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "delete-project",
+     "title": "Delete a project",
+     "effect": "write",
+     "available": true,
+     "parameters": [
+      {
+       "name": "projectId",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "list-folders",
+     "title": "List swipe-file folders",
+     "effect": "read",
+     "available": true,
+     "parameters": []
+    },
+    {
+     "name": "create-folder",
+     "title": "Create a swipe-file folder",
+     "effect": "write",
+     "available": true,
+     "parameters": [
+      {
+       "name": "name",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "update-folder",
+     "title": "Rename a swipe-file folder",
+     "effect": "write",
+     "available": true,
+     "parameters": [
+      {
+       "name": "folderId",
+       "type": "string"
+      },
+      {
+       "name": "name",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "delete-folder",
+     "title": "Delete a swipe-file folder",
+     "effect": "write",
+     "available": true,
+     "parameters": [
+      {
+       "name": "folderId",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "list-saved-ads",
+     "title": "List saved ads",
+     "effect": "read",
+     "available": true,
+     "parameters": [
+      {
+       "name": "folderId",
+       "type": "string"
+      },
+      {
+       "name": "cursor",
+       "type": "string"
+      },
+      {
+       "name": "limit",
+       "type": "integer"
+      }
+     ]
+    },
+    {
+     "name": "save-ad",
+     "title": "Save an ad to the swipe file",
+     "effect": "write",
+     "available": true,
+     "parameters": [
+      {
+       "name": "adId",
+       "type": "string"
+      },
+      {
+       "name": "folderId",
+       "type": "string"
+      },
+      {
+       "name": "note",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "unsave-ad",
+     "title": "Remove a saved ad",
+     "effect": "write",
+     "available": true,
+     "parameters": [
+      {
+       "name": "adId",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "get-report-share",
+     "title": "Read a public report link",
+     "effect": "read",
+     "available": true,
+     "parameters": [
+      {
+       "name": "monitorId",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "update-report-share",
+     "title": "Update a public report link",
+     "effect": "write",
+     "available": true,
+     "parameters": [
+      {
+       "name": "monitorId",
+       "type": "string"
+      },
+      {
+       "name": "enabled",
+       "type": "boolean"
+      },
+      {
+       "name": "rotate",
+       "type": "boolean"
+      },
+      {
+       "name": "locale",
+       "type": "string"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tracetify-mcp",
+   "name": "Tracetify MCP",
+   "kind": "mcp",
+   "description": "Growth reports, Search Console, audits, and SEO research. The app sends Authorization: Bearer from its TRACETIFY_API_KEY grant. The npx package is not spawned. Reading reports is free. Traces, unlocks, audits, and research spend credits and need an approved task.",
+   "agentIds": [
+    "a7"
+   ],
+   "toolList": true,
+   "documented": 16,
+   "tools": [
+    {
+     "name": "search_reports",
+     "title": "search_reports",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "read_report",
+     "title": "read_report",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "start_trace",
+     "title": "start_trace",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "get_trace",
+     "title": "get_trace",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "unlock_report",
+     "title": "unlock_report",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "gsc_overview",
+     "title": "gsc_overview",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "gsc_queries",
+     "title": "gsc_queries",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "gsc_pages",
+     "title": "gsc_pages",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "site_audit_start",
+     "title": "site_audit_start",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "site_audit_get",
+     "title": "site_audit_get",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "research_competitors",
+     "title": "research_competitors",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "research_domain_overview",
+     "title": "research_domain_overview",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "research_backlinks",
+     "title": "research_backlinks",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "research_keyword_volume",
+     "title": "research_keyword_volume",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "research_brand_lookup",
+     "title": "research_brand_lookup",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "backlink_directories",
+     "title": "backlink_directories",
+     "effect": "write",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "localtry-mcp",
+   "name": "LocalTry MCP",
+   "kind": "mcp",
+   "description": "Public social and web research through LocalTry run_social_research. TraceGrid keeps only that tool. The workspace comes from the OAuth token. The search is saved in that workspace, so it needs an approved task. CRM, workflow, and customization tools are not registered.",
+   "agentIds": [
+    "a4",
+    "a7",
+    "a12"
+   ],
+   "allowedRemoteNames": [
+    "run_social_research"
+   ],
+   "toolList": true,
+   "documented": 13,
+   "tools": [
+    {
+     "name": "run_social_research",
+     "title": "Run social research",
+     "effect": "write",
+     "available": true
+    }
+   ],
+   "withheld": [
+    "get_workspace_overview",
+    "search_localtry_features",
+    "search_crm",
+    "create_or_update_crm_record",
+    "create_workflow_agent",
+    "request_workspace_customization",
+    "get_workspace_customization_status",
+    "list_workspace_versions",
+    "restore_workspace_version",
+    "run_workflow",
+    "run_localtry_command",
+    "get_recent_activity"
+   ]
+  },
+  {
+   "id": "customjs-api",
+   "name": "CustomJS API",
+   "kind": "api",
+   "description": "HTML and Markdown to PDF, screenshots, the documented browser scraper, inline JavaScript, and saved functions. Inline code uses POST /__js1- and a saved function uses an alphanumeric script ID. The scraper takes either a goal or exact browser commands. TraceGrid connects directly using its granted CUSTOM_JS_API_KEY as x-api-key. The key is not placed in the URL. There is no free probe on this host, so Test connection does not call it. Each call needs an approved task.",
+   "agentIds": [
+    "a3",
+    "a8"
+   ],
+   "toolList": true,
+   "tools": [
+    {
+     "name": "html-to-pdf",
+     "title": "Convert HTML to PDF",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "input",
+       "type": "object"
+      }
+     ]
+    },
+    {
+     "name": "markdown-to-pdf",
+     "title": "Convert Markdown to PDF",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "input",
+       "type": "object"
+      }
+     ]
+    },
+    {
+     "name": "screenshot",
+     "title": "Capture a page as PNG",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "input",
+       "type": "object"
+      }
+     ]
+    },
+    {
+     "name": "scrape",
+     "title": "Scrape a page with an agent prompt or exact browser steps",
+     "effect": "unknown",
+     "available": true,
+     "parameters": []
+    },
+    {
+     "name": "run-javascript",
+     "title": "Run inline JavaScript on CustomJS",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "code",
+       "type": "string"
+      },
+      {
+       "name": "input"
+      },
+      {
+       "name": "returnBinary"
+      }
+     ]
+    },
+    {
+     "name": "call-stored-function",
+     "title": "Call a saved CustomJS function",
+     "effect": "unknown",
+     "available": true,
+     "parameters": [
+      {
+       "name": "scriptId",
+       "type": "string"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "customjs-pages",
+   "name": "CustomJS HTML pages",
+   "kind": "api",
+   "description": "List, host, and replace HTML pages at api.app.customjs.io. TraceGrid connects directly using its granted CUSTOM_JS_API_KEY as x-api-key. Listing pages is the connection check. Uploads and replacements need an approved task. Publishing again lists pages, matches the name, then updates or creates. There is no upsert route.",
+   "agentIds": [
+    "a8"
+   ],
+   "toolList": true,
+   "tools": [
+    {
+     "name": "list-pages",
+     "title": "List hosted HTML pages",
+     "effect": "read",
+     "available": true,
+     "parameters": []
+    },
+    {
+     "name": "upload-page",
+     "title": "Host an HTML page",
+     "effect": "write",
+     "available": true,
+     "parameters": [
+      {
+       "name": "name",
+       "type": "string"
+      },
+      {
+       "name": "htmlContent",
+       "type": "string"
+      },
+      {
+       "name": "slug",
+       "type": "string"
+      }
+     ]
+    },
+    {
+     "name": "update-page",
+     "title": "Replace a hosted HTML page",
+     "effect": "write",
+     "available": true,
+     "parameters": [
+      {
+       "name": "pageId",
+       "type": "string"
+      },
+      {
+       "name": "htmlContent",
+       "type": "string"
+      },
+      {
+       "name": "name",
+       "type": "string"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "customjs-mcp",
+   "name": "CustomJS MCP",
+   "kind": "mcp",
+   "description": "Remote MCP for PDFs, screenshots, scraping, and JavaScript. TraceGrid connects directly using its granted CUSTOM_JS_API_KEY as x-api-key. The key is not placed in the URL. Tools appear after discovery and are not pre-registered.",
+   "agentIds": [
+    "a3",
+    "a8"
+   ],
+   "toolList": true,
+   "documented": 9,
+   "tools": [
+    {
+     "name": "customjs_host_html_page",
+     "title": "customjs_host_html_page",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "customjs_list_html_pages",
+     "title": "customjs_list_html_pages",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "customjs_delete_html_page",
+     "title": "customjs_delete_html_page",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "customjs_html_to_pdf",
+     "title": "customjs_html_to_pdf",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "customjs_markdown_to_pdf",
+     "title": "customjs_markdown_to_pdf",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "customjs_screenshot",
+     "title": "customjs_screenshot",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "customjs_scrape_html",
+     "title": "customjs_scrape_html",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "customjs_run_code",
+     "title": "customjs_run_code",
+     "effect": "unknown",
+     "available": true
+    },
+    {
+     "name": "customjs_help",
+     "title": "customjs_help",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "pressranger-mcp",
+   "name": "Press Ranger MCP",
+   "kind": "mcp",
+   "description": "Journalist-database search for the authorized Press Ranger account. TraceGrid keeps only that search. Saving a shortlist, companies, drafts, publishing, and distribution reports are not registered. Email reveals use export credits, so the search needs an approved task. Generate an access token under Settings → Integrations.",
+   "agentIds": [
+    "a5",
+    "a7"
+   ],
+   "toolList": false,
+   "tools": []
+  },
+  {
+   "id": "scrapecreators-mcp",
+   "name": "ScrapeCreators MCP",
+   "kind": "mcp",
+   "description": "Hosted social and creator collection. TraceGrid connects directly using its granted SCRAPE_CREATORS_API_KEY as x-api-key. The key is not placed in the URL. Tools appear after discovery and are not pre-registered.",
+   "agentIds": [
+    "a3",
+    "a4"
+   ],
+   "toolList": false,
+   "tools": []
+  },
+  {
+   "id": "govinfo-mcp",
+   "name": "GovInfo MCP",
+   "kind": "mcp",
+   "description": "Government Publishing Office search across the Federal Register, bills, public laws, the CFR and congressional documents. Connects directly with the Teable secret DATA_GOV_API_KEY granted to this app, sent as x-api-key. One free api.data.gov key serves GovInfo and LegisMCP.",
+   "agentIds": [
+    "a7",
+    "a6"
+   ],
+   "toolList": true,
+   "documented": 2,
+   "tools": [
+    {
+     "name": "searchGovInfo",
+     "title": "searchGovInfo",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "describePackageOrGranule",
+     "title": "describePackageOrGranule",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "legismcp",
+   "name": "LegisMCP",
+   "kind": "mcp",
+   "description": "Congress.gov bills, votes, members and committees. Connects directly with the Teable secret DATA_GOV_API_KEY granted to this app, sent as X-Congress-API-Key. The same free api.data.gov key serves GovInfo.",
+   "agentIds": [
+    "a7"
+   ],
+   "toolList": true,
+   "documented": 16,
+   "tools": [
+    {
+     "name": "get-bill",
+     "title": "get-bill",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list-recent-bills",
+     "title": "list-recent-bills",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "analyze-bill",
+     "title": "analyze-bill",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "trending-bills",
+     "title": "trending-bills",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "member-details",
+     "title": "member-details",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "member-search",
+     "title": "member-search",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "subresource",
+     "title": "subresource",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list-house-votes",
+     "title": "list-house-votes",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list-enacted-laws",
+     "title": "list-enacted-laws",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "congress-summary",
+     "title": "congress-summary",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list-committees",
+     "title": "list-committees",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list-nominations",
+     "title": "list-nominations",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list-hearings",
+     "title": "list-hearings",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "recent-summaries",
+     "title": "recent-summaries",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "daily-congressional-record",
+     "title": "daily-congressional-record",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "govinfo-bill-text",
+     "title": "govinfo-bill-text",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "perplexity-mcp",
+   "name": "Perplexity MCP",
+   "kind": "mcp",
+   "description": "Perplexity search, answers, reasoning and deep research with citations. Connects directly with the Teable secret PERPLEXITY_API_KEY granted to this app, sent as Authorization: Bearer. Calls spend Perplexity API credits.",
+   "agentIds": [
+    "a3",
+    "a7"
+   ],
+   "toolList": true,
+   "documented": 4,
+   "tools": [
+    {
+     "name": "perplexity_ask",
+     "title": "perplexity_ask",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "perplexity_research",
+     "title": "perplexity_research",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "perplexity_reason",
+     "title": "perplexity_reason",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "perplexity_search",
+     "title": "perplexity_search",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "exa-mcp",
+   "name": "Exa MCP",
+   "kind": "mcp",
+   "description": "Semantic web search and page reads. Without a key it runs on Exa’s rate-limited free tier with web search and fetch. Granting the Teable secret EXA_API_KEY to this app sends it as x-api-key, raises the limits and adds Exa’s advanced, company, people and deep-research tools.",
+   "agentIds": [
+    "a3",
+    "a5",
+    "a7"
+   ],
+   "toolList": true,
+   "documented": 12,
+   "tools": [
+    {
+     "name": "web_search_exa",
+     "title": "web_search_exa",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "web_fetch_exa",
+     "title": "web_fetch_exa",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "web_search_advanced_exa",
+     "title": "web_search_advanced_exa",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "agent_run",
+     "title": "agent_run",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_code_context_exa",
+     "title": "get_code_context_exa",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "company_research_exa",
+     "title": "company_research_exa",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "people_search_exa",
+     "title": "people_search_exa",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "linkedin_search_exa",
+     "title": "linkedin_search_exa",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "deep_researcher_start",
+     "title": "deep_researcher_start",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "deep_researcher_check",
+     "title": "deep_researcher_check",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "deep_search_exa",
+     "title": "deep_search_exa",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "crawling_exa",
+     "title": "crawling_exa",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "parallel-search-mcp",
+   "name": "Parallel Search MCP",
+   "kind": "mcp",
+   "description": "Web search and page fetch built for agents. Without a key it runs on the free tier. Granting the Teable secret PARALLEL_API_KEY to this app sends it as Authorization: Bearer for higher limits.",
+   "agentIds": [
+    "a3",
+    "a7"
+   ],
+   "toolList": true,
+   "documented": 2,
+   "tools": [
+    {
+     "name": "web_search",
+     "title": "web_search",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "web_fetch",
+     "title": "web_fetch",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "newsmcp",
+   "name": "NewsMCP",
+   "kind": "mcp",
+   "description": "Clustered news events, stories and coverage checks. Without a key it allows 20 calls an hour with a 7-day lookback. Granting the Teable secret NEWSMCP_API_KEY to this app sends it as x-api-key for the free key’s higher limits.",
+   "agentIds": [
+    "a3",
+    "a7"
+   ],
+   "toolList": true,
+   "documented": 5,
+   "tools": [
+    {
+     "name": "news",
+     "title": "news",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_story",
+     "title": "get_story",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "check_coverage",
+     "title": "check_coverage",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "check_limits",
+     "title": "check_limits",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "check_health",
+     "title": "check_health",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "worldmonitor",
+   "name": "World Monitor MCP",
+   "kind": "mcp",
+   "description": "Conflict, aviation, market, cyber and incident feeds. Connects directly with the Teable secret WORLDMONITOR_API_KEY granted to this app, sent as X-WorldMonitor-Key. World Monitor issues API keys on its Pro and API plans; its OAuth sign-in cannot be granted through Teable.",
+   "agentIds": [
+    "a7",
+    "a9"
+   ],
+   "toolList": true,
+   "documented": 75,
+   "tools": [
+    {
+     "name": "get_toronto_reported_occurrences",
+     "title": "get_toronto_reported_occurrences",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_toronto_calls_attended",
+     "title": "get_toronto_calls_attended",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_market_data",
+     "title": "get_market_data",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_conflict_events",
+     "title": "get_conflict_events",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_aviation_status",
+     "title": "get_aviation_status",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_news_intelligence",
+     "title": "get_news_intelligence",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_natural_disasters",
+     "title": "get_natural_disasters",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_military_posture",
+     "title": "get_military_posture",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_cyber_threats",
+     "title": "get_cyber_threats",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_economic_data",
+     "title": "get_economic_data",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_country_macro",
+     "title": "get_country_macro",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_eu_housing_cycle",
+     "title": "get_eu_housing_cycle",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_eu_quarterly_gov_debt",
+     "title": "get_eu_quarterly_gov_debt",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_eu_industrial_production",
+     "title": "get_eu_industrial_production",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_prediction_markets",
+     "title": "get_prediction_markets",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_sanctions_data",
+     "title": "get_sanctions_data",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_displacement_data",
+     "title": "get_displacement_data",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_health_signals",
+     "title": "get_health_signals",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_energy_intelligence",
+     "title": "get_energy_intelligence",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_climate_data",
+     "title": "get_climate_data",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_imd_cyclone_marine",
+     "title": "get_imd_cyclone_marine",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_infrastructure_status",
+     "title": "get_infrastructure_status",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_supply_chain_data",
+     "title": "get_supply_chain_data",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_tariff_trends",
+     "title": "get_tariff_trends",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_chokepoint_status",
+     "title": "get_chokepoint_status",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_positive_events",
+     "title": "get_positive_events",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_radiation_data",
+     "title": "get_radiation_data",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_research_signals",
+     "title": "get_research_signals",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_forecast_predictions",
+     "title": "get_forecast_predictions",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_forecast_scorecard",
+     "title": "get_forecast_scorecard",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_social_velocity",
+     "title": "get_social_velocity",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_temporal_anomalies",
+     "title": "get_temporal_anomalies",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_test_site_seismicity",
+     "title": "get_test_site_seismicity",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_defense_industrial_base",
+     "title": "get_defense_industrial_base",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_china_decision_signals",
+     "title": "get_china_decision_signals",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_procurement_opportunities",
+     "title": "get_procurement_opportunities",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_wto_trade_flows",
+     "title": "get_wto_trade_flows",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_world_brief",
+     "title": "get_world_brief",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_country_brief",
+     "title": "get_country_brief",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_country_risk",
+     "title": "get_country_risk",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_country_coverage",
+     "title": "get_country_coverage",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list_x_feed",
+     "title": "list_x_feed",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_food_stocks",
+     "title": "get_food_stocks",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_demographics_capability",
+     "title": "get_demographics_capability",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_resilience_indicators",
+     "title": "get_resilience_indicators",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_five_factor_scorecard",
+     "title": "get_five_factor_scorecard",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "list_five_factor_scorecards",
+     "title": "list_five_factor_scorecards",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_consumer_prices",
+     "title": "get_consumer_prices",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_airspace",
+     "title": "get_airspace",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_maritime_activity",
+     "title": "get_maritime_activity",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "analyze_situation",
+     "title": "analyze_situation",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "generate_forecasts",
+     "title": "generate_forecasts",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "search_flights",
+     "title": "search_flights",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "search_flight_prices_by_date",
+     "title": "search_flight_prices_by_date",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_commodity_geo",
+     "title": "get_commodity_geo",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_mineral_production",
+     "title": "get_mineral_production",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_supply_vulnerabilities",
+     "title": "get_supply_vulnerabilities",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_chokepoint_dependencies",
+     "title": "get_chokepoint_dependencies",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_signal_convergence",
+     "title": "get_signal_convergence",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_focal_points",
+     "title": "get_focal_points",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "simulate_infrastructure_cascade",
+     "title": "simulate_infrastructure_cascade",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_military_surge",
+     "title": "get_military_surge",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_population_exposure",
+     "title": "get_population_exposure",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_alert_digest",
+     "title": "get_alert_digest",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_hotspot_escalation",
+     "title": "get_hotspot_escalation",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "search_intel_history",
+     "title": "search_intel_history",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_intel_timeline",
+     "title": "get_intel_timeline",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_similar_events",
+     "title": "get_similar_events",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_company_intelligence",
+     "title": "get_company_intelligence",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "describe_tool",
+     "title": "describe_tool",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "classify_event",
+     "title": "classify_event",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "extract_entities",
+     "title": "extract_entities",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_news_clusters",
+     "title": "get_news_clusters",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_keyword_spikes",
+     "title": "get_keyword_spikes",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_sources",
+     "title": "get_sources",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "worldbank-data360-mcp",
+   "name": "World Bank Data360 MCP",
+   "kind": "mcp",
+   "description": "World Bank development indicators, datasets, metadata and country comparisons from the public Data360 server. No credential is needed.",
+   "agentIds": [
+    "a7",
+    "a9",
+    "a6"
+   ],
+   "toolList": true,
+   "documented": 16,
+   "tools": [
+    {
+     "name": "data360_search_indicators",
+     "title": "data360_search_indicators",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "data360_search_datasets",
+     "title": "data360_search_datasets",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "data360_get_metadata",
+     "title": "data360_get_metadata",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "data360_get_data",
+     "title": "data360_get_data",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "data360_get_disaggregation",
+     "title": "data360_get_disaggregation",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "data360_find_codelist_value",
+     "title": "data360_find_codelist_value",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "data360_list_indicators",
+     "title": "data360_list_indicators",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "data360_get_data_api_url",
+     "title": "data360_get_data_api_url",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "data360_get_viz_spec",
+     "title": "data360_get_viz_spec",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "data360_get_multi_indicator_viz_spec",
+     "title": "data360_get_multi_indicator_viz_spec",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "data360_get_supported_chart_types",
+     "title": "data360_get_supported_chart_types",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "data360_expand_country_group",
+     "title": "data360_expand_country_group",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "data360_summarize_data",
+     "title": "data360_summarize_data",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "data360_rank_countries",
+     "title": "data360_rank_countries",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "data360_compare_countries",
+     "title": "data360_compare_countries",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "data360_interactive_choices",
+     "title": "data360_interactive_choices",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "newzai",
+   "name": "NewzAI MCP",
+   "kind": "mcp",
+   "description": "Regional and local headlines, categories and full articles. Connects directly with the Teable secret NEWZAI_API_KEY granted to this app, sent as Authorization: Bearer. NewzAI issues agent keys by email to admin@newzai.ai. Preference and settings writes are not registered.",
+   "agentIds": [
+    "a3",
+    "a9"
+   ],
+   "toolList": true,
+   "documented": 10,
+   "tools": [
+    {
+     "name": "get_full_article",
+     "title": "get_full_article",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_news_by_category",
+     "title": "get_news_by_category",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_news_by_preference",
+     "title": "get_news_by_preference",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_news_headlines",
+     "title": "get_news_headlines",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_related_news",
+     "title": "get_related_news",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get_user_preferences",
+     "title": "get_user_preferences",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "search_news",
+     "title": "search_news",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": [
+    "set_user_preferences",
+    "set_user_settings",
+    "update_user_preferences"
+   ]
+  },
+  {
+   "id": "crawlbase-mcp",
+   "name": "Crawlbase MCP",
+   "kind": "mcp",
+   "description": "Crawls pages behind bot protection as HTML, Markdown or screenshots and reads Crawlbase storage. Connects directly with the Teable secret CRAWLBASE_TOKEN granted to this app, sent as Authorization: Bearer. Each crawl spends Crawling API credits. Storage deletes are not registered.",
+   "agentIds": [
+    "a3",
+    "a8"
+   ],
+   "toolList": true,
+   "documented": 9,
+   "tools": [
+    {
+     "name": "crawl",
+     "title": "crawl",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "crawl_markdown",
+     "title": "crawl_markdown",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "crawl_screenshot",
+     "title": "crawl_screenshot",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "storage_get",
+     "title": "storage_get",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "storage_list",
+     "title": "storage_list",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "storage_count",
+     "title": "storage_count",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "storage_bulk_get",
+     "title": "storage_bulk_get",
+     "effect": "write",
+     "available": true
+    }
+   ],
+   "withheld": [
+    "storage_delete",
+    "storage_bulk_delete"
+   ]
+  },
+  {
+   "id": "apify-business-mcp",
+   "name": "Apify MCP",
+   "kind": "mcp",
+   "description": "Apify Actors for business-entity and web data: find an Actor, run it, and read its runs and datasets. Connects directly with the Teable secret APIFY_TOKEN granted to this app, sent as Authorization: Bearer. Runs spend Apify credits and need an approved task. Saved-task changes, publishing and problem reports are not registered.",
+   "agentIds": [
+    "a5",
+    "a7"
+   ],
+   "toolList": true,
+   "documented": 25,
+   "tools": [
+    {
+     "name": "search-actors",
+     "title": "search-actors",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "fetch-actor-details",
+     "title": "fetch-actor-details",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "call-actor",
+     "title": "call-actor",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "get-actor-run",
+     "title": "get-actor-run",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get-dataset-items",
+     "title": "get-dataset-items",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get-key-value-store-record",
+     "title": "get-key-value-store-record",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "abort-actor-run",
+     "title": "abort-actor-run",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "search-apify-docs",
+     "title": "search-apify-docs",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "fetch-apify-docs",
+     "title": "fetch-apify-docs",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "apify--rag-web-browser",
+     "title": "apify--rag-web-browser",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "apify--web-fetch",
+     "title": "apify--web-fetch",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "get-actor-run-list",
+     "title": "get-actor-run-list",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get-actor-log",
+     "title": "get-actor-log",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get-dataset",
+     "title": "get-dataset",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get-dataset-schema",
+     "title": "get-dataset-schema",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get-key-value-store",
+     "title": "get-key-value-store",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get-key-value-store-keys",
+     "title": "get-key-value-store-keys",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get-dataset-list",
+     "title": "get-dataset-list",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get-key-value-store-list",
+     "title": "get-key-value-store-list",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "get-actor-task",
+     "title": "get-actor-task",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": [
+    "report-problem",
+    "create-actor-task",
+    "update-actor-task",
+    "publish-actor-task",
+    "unpublish-actor-task"
+   ]
+  },
+  {
+   "id": "pearch-mcp",
+   "name": "Pearch MCP",
+   "kind": "mcp",
+   "description": "People and company-lead search with profiles. Connects directly with the Teable secret PEARCH_API_KEY granted to this app, sent as Authorization: Bearer. Searches spend Pearch credits. The tools’ base_url and api_key arguments are refused so the key cannot be sent to another host.",
+   "agentIds": [
+    "a5",
+    "a7"
+   ],
+   "toolList": true,
+   "documented": 4,
+   "tools": [
+    {
+     "name": "search_people",
+     "title": "search_people",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "search_company_leads",
+     "title": "search_company_leads",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "get_profile",
+     "title": "get_profile",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "get_user_info",
+     "title": "get_user_info",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "apollo-mcp",
+   "name": "Apollo MCP",
+   "kind": "mcp",
+   "description": "Apollo people and company search, matching and enrichment. Connects directly with the Teable secret APOLLO_API_KEY granted to this app, sent as X-Api-Key. Apollo accepts only a master API key; scoped keys are refused. Enrichment spends workspace credits. Contact creation and sequence changes are not registered.",
+   "agentIds": [
+    "a5",
+    "a7"
+   ],
+   "toolList": true,
+   "documented": 12,
+   "tools": [
+    {
+     "name": "apollo_mixed_people_api_search",
+     "title": "apollo_mixed_people_api_search",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "apollo_mixed_companies_search",
+     "title": "apollo_mixed_companies_search",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "apollo_people_match",
+     "title": "apollo_people_match",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "apollo_people_bulk_match",
+     "title": "apollo_people_bulk_match",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "apollo_organizations_enrich",
+     "title": "apollo_organizations_enrich",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "apollo_organizations_bulk_enrich",
+     "title": "apollo_organizations_bulk_enrich",
+     "effect": "write",
+     "available": true
+    },
+    {
+     "name": "apollo_emailer_campaigns_search",
+     "title": "apollo_emailer_campaigns_search",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "apollo_email_accounts_index",
+     "title": "apollo_email_accounts_index",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "apollo_analytics_sync_report",
+     "title": "apollo_analytics_sync_report",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": [
+    "apollo_contacts_create",
+    "apollo_emailer_campaigns_add_contact_ids",
+    "apollo_emailer_campaigns_remove_or_stop_contact_ids"
+   ]
+  },
+  {
+   "id": "pubmed-mcp",
+   "name": "PubMed MCP",
+   "kind": "mcp",
+   "description": "PubMed and Europe PMC search, abstracts, full text, MeSH lookups and citations from a public server. No credential is needed.",
+   "agentIds": [
+    "a7",
+    "a8"
+   ],
+   "toolList": true,
+   "documented": 11,
+   "tools": [
+    {
+     "name": "pubmed_search_articles",
+     "title": "pubmed_search_articles",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "pubmed_fetch_articles",
+     "title": "pubmed_fetch_articles",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "pubmed_fetch_fulltext",
+     "title": "pubmed_fetch_fulltext",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "pubmed_format_citations",
+     "title": "pubmed_format_citations",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "pubmed_find_related",
+     "title": "pubmed_find_related",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "pubmed_spell_check",
+     "title": "pubmed_spell_check",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "pubmed_lookup_mesh",
+     "title": "pubmed_lookup_mesh",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "pubmed_lookup_citation",
+     "title": "pubmed_lookup_citation",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "pubmed_convert_ids",
+     "title": "pubmed_convert_ids",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "pubmed_europepmc_search",
+     "title": "pubmed_europepmc_search",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "pubmed_europepmc_fetch",
+     "title": "pubmed_europepmc_fetch",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "openlibrary-metadata-mcp",
+   "name": "Open Library MCP",
+   "kind": "mcp",
+   "description": "Open Library books, editions, authors, subjects and search inside books from a public server. No credential is needed.",
+   "agentIds": [
+    "a7"
+   ],
+   "toolList": true,
+   "documented": 10,
+   "tools": [
+    {
+     "name": "openlibrary_search_books",
+     "title": "openlibrary_search_books",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "openlibrary_search_inside",
+     "title": "openlibrary_search_inside",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "openlibrary_get_work",
+     "title": "openlibrary_get_work",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "openlibrary_get_editions",
+     "title": "openlibrary_get_editions",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "openlibrary_get_edition",
+     "title": "openlibrary_get_edition",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "openlibrary_search_authors",
+     "title": "openlibrary_search_authors",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "openlibrary_get_author",
+     "title": "openlibrary_get_author",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "openlibrary_get_author_works",
+     "title": "openlibrary_get_author_works",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "openlibrary_get_subject",
+     "title": "openlibrary_get_subject",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "openlibrary_get_cover_url",
+     "title": "openlibrary_get_cover_url",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": []
+  },
+  {
+   "id": "equibles-mcp",
+   "name": "Equibles MCP",
+   "kind": "mcp",
+   "description": "Economic indicators, market data, filings, fund holdings and congressional trades. Connects directly with the Teable secret EQUIBLES_API_KEY granted to this app, sent as Authorization: Bearer. Data calls count against the account’s daily limit. Portfolio edits and feedback submissions are not registered.",
+   "agentIds": [
+    "a7",
+    "a10"
+   ],
+   "toolList": true,
+   "documented": 117,
+   "tools": [
+    {
+     "name": "GetLatestClosingPrices",
+     "title": "GetLatestClosingPrices",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetCftcPositioning",
+     "title": "GetCftcPositioning",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetMarketStatus",
+     "title": "GetMarketStatus",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetMarketWideCongressionalActivity",
+     "title": "GetMarketWideCongressionalActivity",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetWebDataFeed",
+     "title": "GetWebDataFeed",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "ScreenStocks",
+     "title": "ScreenStocks",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetFundProfile",
+     "title": "GetFundProfile",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetInvestorEventTranscript",
+     "title": "GetInvestorEventTranscript",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetInstitutionConsensusHoldings",
+     "title": "GetInstitutionConsensusHoldings",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "SearchInstitutions",
+     "title": "SearchInstitutions",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetShortInterest",
+     "title": "GetShortInterest",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetPutCallRatios",
+     "title": "GetPutCallRatios",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "ListInvestorEvents",
+     "title": "ListInvestorEvents",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetCongressionalTrades",
+     "title": "GetCongressionalTrades",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetInstitutionCloneBacktest",
+     "title": "GetInstitutionCloneBacktest",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "CompareInstitutionPortfolios",
+     "title": "CompareInstitutionPortfolios",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetValuationMultiplesHistory",
+     "title": "GetValuationMultiplesHistory",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetUpcomingInvestorEvents",
+     "title": "GetUpcomingInvestorEvents",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetDividendHistory",
+     "title": "GetDividendHistory",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetShortInterestSnapshot",
+     "title": "GetShortInterestSnapshot",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetValuationMultiples",
+     "title": "GetValuationMultiples",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetFormDOfferings",
+     "title": "GetFormDOfferings",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetFundsHoldingStock",
+     "title": "GetFundsHoldingStock",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetEarningsCallEvent",
+     "title": "GetEarningsCallEvent",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetIndexChanges",
+     "title": "GetIndexChanges",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetEtfProfile",
+     "title": "GetEtfProfile",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetRevenueBreakdown",
+     "title": "GetRevenueBreakdown",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetGovernmentContracts",
+     "title": "GetGovernmentContracts",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetCorrelatedStocks",
+     "title": "GetCorrelatedStocks",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetAverageTrueRange",
+     "title": "GetAverageTrueRange",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetMyPortfolio",
+     "title": "GetMyPortfolio",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "SearchFunds",
+     "title": "SearchFunds",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetEtfHoldings",
+     "title": "GetEtfHoldings",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetEarningsCallTranscript",
+     "title": "GetEarningsCallTranscript",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetIpoFeed",
+     "title": "GetIpoFeed",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetIndexForecast",
+     "title": "GetIndexForecast",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetLatestEconomicIndicators",
+     "title": "GetLatestEconomicIndicators",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetInstitutionQuarterlyActivity",
+     "title": "GetInstitutionQuarterlyActivity",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetTopHolders",
+     "title": "GetTopHolders",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetEarningsCallToneAndThemes",
+     "title": "GetEarningsCallToneAndThemes",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "SearchCftcMarkets",
+     "title": "SearchCftcMarkets",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetIndexComposition",
+     "title": "GetIndexComposition",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetLatestCftcPositioning",
+     "title": "GetLatestCftcPositioning",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetInvestorRelationsNews",
+     "title": "GetInvestorRelationsNews",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "SearchDocument",
+     "title": "SearchDocument",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetStockPrices",
+     "title": "GetStockPrices",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetEconomicCalendar",
+     "title": "GetEconomicCalendar",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetFinancialStatement",
+     "title": "GetFinancialStatement",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "ListFilings",
+     "title": "ListFilings",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetSuperInvestors",
+     "title": "GetSuperInvestors",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetLiveQuote",
+     "title": "GetLiveQuote",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetExecutiveChanges",
+     "title": "GetExecutiveChanges",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "SearchEtfs",
+     "title": "SearchEtfs",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "SearchInsiders",
+     "title": "SearchInsiders",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetOffExchangeVolume",
+     "title": "GetOffExchangeVolume",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "UnwatchInstrument",
+     "title": "UnwatchInstrument",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetInsiderSentimentScores",
+     "title": "GetInsiderSentimentScores",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetOnBalanceVolume",
+     "title": "GetOnBalanceVolume",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetInstitutionalOwnershipHistory",
+     "title": "GetInstitutionalOwnershipHistory",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "ListWebDataFeeds",
+     "title": "ListWebDataFeeds",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetBuybackPrograms",
+     "title": "GetBuybackPrograms",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetAnalystEstimates",
+     "title": "GetAnalystEstimates",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "WatchInstrument",
+     "title": "WatchInstrument",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetInstitutionPortfolio",
+     "title": "GetInstitutionPortfolio",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetDebtInstrument",
+     "title": "GetDebtInstrument",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetFailsToDeliver",
+     "title": "GetFailsToDeliver",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetTopGovernmentContractors",
+     "title": "GetTopGovernmentContractors",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetIpoDetails",
+     "title": "GetIpoDetails",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetGuidance",
+     "title": "GetGuidance",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetForm144ProposedSales",
+     "title": "GetForm144ProposedSales",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetInvestorEventSlideMetadata",
+     "title": "GetInvestorEventSlideMetadata",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetInsiderOwnership",
+     "title": "GetInsiderOwnership",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetNonGaapBridge",
+     "title": "GetNonGaapBridge",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "CompareFinancialFact",
+     "title": "CompareFinancialFact",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetOptionContract",
+     "title": "GetOptionContract",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetFdaAdvisoryCommitteeMeetings",
+     "title": "GetFdaAdvisoryCommitteeMeetings",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetStochasticOscillator",
+     "title": "GetStochasticOscillator",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetDebtProfile",
+     "title": "GetDebtProfile",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetMemberNetWorth",
+     "title": "GetMemberNetWorth",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetFundNcenReports",
+     "title": "GetFundNcenReports",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetInsiderTransactions",
+     "title": "GetInsiderTransactions",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetCompanyKpis",
+     "title": "GetCompanyKpis",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "SearchInvestmentAdvisers",
+     "title": "SearchInvestmentAdvisers",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetMarketHolidayCalendar",
+     "title": "GetMarketHolidayCalendar",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetOptionChain",
+     "title": "GetOptionChain",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetCustomerConcentration",
+     "title": "GetCustomerConcentration",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetAtmPrograms",
+     "title": "GetAtmPrograms",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetInstitutionSummary",
+     "title": "GetInstitutionSummary",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetGoingConcernStatus",
+     "title": "GetGoingConcernStatus",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetLargestShortVolume",
+     "title": "GetLargestShortVolume",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetFinancialFact",
+     "title": "GetFinancialFact",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetInstitutionSectorAllocation",
+     "title": "GetInstitutionSectorAllocation",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetShortSqueezeScores",
+     "title": "GetShortSqueezeScores",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "SearchCongressMembers",
+     "title": "SearchCongressMembers",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetShortVolume",
+     "title": "GetShortVolume",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetMarketWide13FActivity",
+     "title": "GetMarketWide13FActivity",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetVixHistory",
+     "title": "GetVixHistory",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetExecutiveCompensation",
+     "title": "GetExecutiveCompensation",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetEconomicIndicator",
+     "title": "GetEconomicIndicator",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetInvestmentAdviser",
+     "title": "GetInvestmentAdviser",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "ReadDocumentLines",
+     "title": "ReadDocumentLines",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetEarningsBrief",
+     "title": "GetEarningsBrief",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetOptionExpirations",
+     "title": "GetOptionExpirations",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetBollingerBands",
+     "title": "GetBollingerBands",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetTopInstitutionalBuyersSellers",
+     "title": "GetTopInstitutionalBuyersSellers",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "SearchEconomicIndicators",
+     "title": "SearchEconomicIndicators",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetMostHeldStocks",
+     "title": "GetMostHeldStocks",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "GetMemberTrades",
+     "title": "GetMemberTrades",
+     "effect": "read",
+     "available": true
+    },
+    {
+     "name": "SearchDocuments",
+     "title": "SearchDocuments",
+     "effect": "read",
+     "available": true
+    }
+   ],
+   "withheld": [
+    "AddPortfolioLot",
+    "UpdatePortfolioLot",
+    "CreateMyPortfolio",
+    "SuggestToolImprovement",
+    "ClosePortfolioLot",
+    "ReportProblem",
+    "DeleteMyPortfolio",
+    "RemovePortfolioLot"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,148 @@
+{
+  "id": "tblMD41i9RNhNFuIi9o",
+  "name": "Doctrinal Country Index",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tblMD41i9RNhNFuIi9o\"",
+  "fields": [
+    {
+      "id": "fldbYtosEFLn81eM12M",
+      "name": "Country / Territory",
+      "dbFieldName": "Country_Territory",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldYW2tjKQq2tHrinbG",
+      "name": "Country Code",
+      "dbFieldName": "Country_Code",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldP0240zOPXcPLHGGI",
+      "name": "Country Table URL",
+      "dbFieldName": "Country_Table_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldU9VJ8IsaOI13bUKf",
+      "name": "Scope Notes",
+      "dbFieldName": "Scope_Notes",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldIDYeBrFMMlclNg7A",
+      "name": "Collection Status",
+      "dbFieldName": "Collection_Status",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Awaiting References",
+        "In Progress",
+        "Reviewed"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldKmUFbih1jnluIY5l",
+      "name": "Official Sources URL",
+      "dbFieldName": "Official_Sources_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldOaox2Sv7j2cTfYrC",
+      "name": "Official Source Coverage",
+      "dbFieldName": "Official_Source_Coverage",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "Research pending",
+        "Verified partial",
+        "Cabinet reconciled",
+        "No separate cabinet",
+        "Access blocked"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldAgdPdxOfyXG6llN0",
+      "name": "Verified Website Count",
+      "dbFieldName": "Verified_Website_Count",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldYze7rJZ9IR6komDx",
+      "name": "Official Social Count",
+      "dbFieldName": "Official_Social_Count",
+      "type": "number",
+      "description": null,
+      "options": {
+        "formatting": {
+          "type": "decimal",
+          "precision": 2
+        }
+      },
+      "cellValueType": "number",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld8R7Q5scq3o4c6M5f",
+      "name": "Cabinet Coverage Notes",
+      "dbFieldName": "Cabinet_Coverage_Notes",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

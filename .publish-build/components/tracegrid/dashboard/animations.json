@@ -1,0 +1,141 @@
+[
+  {
+    "selector": ".live-indicator i",
+    "frames": [
+      {
+        "opacity": ".35",
+        "offset": 0.5
+      }
+    ],
+    "duration": 1700,
+    "iterations": "infinite"
+  },
+  {
+    "selector": ".pulse-label i",
+    "frames": [
+      {
+        "opacity": ".35",
+        "offset": 0.5
+      }
+    ],
+    "duration": 1700,
+    "iterations": "infinite"
+  },
+  {
+    "selector": ".job-detail-panel",
+    "frames": [
+      {
+        "opacity": "0",
+        "transform": "translateX(22px)",
+        "offset": 0
+      },
+      {
+        "opacity": "1",
+        "transform": "translateX(0)",
+        "offset": 1
+      }
+    ],
+    "duration": 220,
+    "iterations": 1
+  },
+  {
+    "selector": ".globe-legend i",
+    "frames": [
+      {
+        "opacity": "1",
+        "transform": "scale(1)",
+        "offset": 0
+      },
+      {
+        "opacity": ".42",
+        "transform": "scale(.72)",
+        "offset": 0.5
+      },
+      {
+        "opacity": "1",
+        "transform": "scale(1)",
+        "offset": 1
+      }
+    ],
+    "duration": 1800,
+    "iterations": "infinite"
+  },
+  {
+    "selector": ".status-orbit i",
+    "frames": [
+      {
+        "opacity": "1",
+        "transform": "scale(1)",
+        "offset": 0
+      },
+      {
+        "opacity": ".42",
+        "transform": "scale(.72)",
+        "offset": 0.5
+      },
+      {
+        "opacity": "1",
+        "transform": "scale(1)",
+        "offset": 1
+      }
+    ],
+    "duration": 1500,
+    "iterations": "infinite"
+  },
+  {
+    "selector": ".map-panel-expanded .globe-stage",
+    "frames": [
+      {
+        "opacity": ".75",
+        "transform": "scale(.96)",
+        "offset": 0
+      },
+      {
+        "opacity": "1",
+        "transform": "scale(1)",
+        "offset": 1
+      }
+    ],
+    "duration": 240,
+    "iterations": 1
+  },
+  {
+    "selector": ".timeline-connection i",
+    "frames": [
+      {
+        "opacity": ".35",
+        "offset": 0.5
+      }
+    ],
+    "duration": 1500,
+    "iterations": "infinite"
+  },
+  {
+    "selector": ".timeline-drilldown",
+    "frames": [
+      {
+        "opacity": "0",
+        "transform": "translateY(-5px)",
+        "offset": 0
+      },
+      {
+        "opacity": "1",
+        "transform": "translateY(0)",
+        "offset": 1
+      }
+    ],
+    "duration": 220,
+    "iterations": 1
+  },
+  {
+    "selector": ".connection-loading",
+    "frames": [
+      {
+        "opacity": ".42",
+        "offset": 0.5
+      }
+    ],
+    "duration": 1400,
+    "iterations": "infinite"
+  }
+]

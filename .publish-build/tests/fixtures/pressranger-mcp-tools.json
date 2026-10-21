@@ -1,0 +1,528 @@
+[
+  {
+    "name": "list-my-companies",
+    "title": "List My Companies",
+    "description": "List the companies you own or have access to on Press Ranger, with their full details (name, website, location, country, description, and logo). Use this to get a company_id (an opaque slug like \"acme-inc\") before creating or updating a press release. If you have no companies, use create-company to create one. Only report the fields returned here — do not infer or guess missing values such as country or website.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {}
+  },
+  {
+    "name": "create-company",
+    "title": "Create Company",
+    "description": "Create a new company on your Press Ranger account (owned by you). The text fields are required. You can also pass logo_url to set the company logo from a public image URL, or add it later via the returned edit link.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "The company name.",
+          "type": "string"
+        },
+        "description": {
+          "description": "A brief description of the company and what it does.",
+          "type": "string"
+        },
+        "website": {
+          "description": "The company website URL, e.g. \"https://example.com\".",
+          "type": "string"
+        },
+        "city": {
+          "description": "The city where the company is headquartered.",
+          "type": "string"
+        },
+        "state": {
+          "description": "The state/province where the company is headquartered (2-letter code preferred in the US, e.g. \"CA\").",
+          "type": "string"
+        },
+        "country": {
+          "description": "The country where the company is headquartered, as a 2-letter ISO code (e.g. \"US\", \"GB\") or the full country name.",
+          "type": "string"
+        },
+        "logo_url": {
+          "description": "Optional public URL of the company logo (JPG, PNG, WEBP, or GIF, reachable over http/https, under 5 MB). Omit to add a logo later in the web app.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "website",
+        "city",
+        "state",
+        "country"
+      ]
+    },
+    "annotations": {}
+  },
+  {
+    "name": "update-company",
+    "title": "Update Company",
+    "description": "Edit one of your companies on Press Ranger. Get the company_id from list-my-companies. Only the fields you pass are updated; anything you omit keeps its current value. Pass logo_url to set or replace the company logo from a public image URL.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "company_id": {
+          "description": "The company id (slug) from list-my-companies, e.g. \"acme-inc\". You must own it.",
+          "type": "string"
+        },
+        "name": {
+          "description": "New company name. Omit to keep the current value.",
+          "type": "string"
+        },
+        "description": {
+          "description": "New description of the company and what it does. Omit to keep the current value.",
+          "type": "string"
+        },
+        "website": {
+          "description": "New company website URL, e.g. \"https://example.com\". Omit to keep the current value.",
+          "type": "string"
+        },
+        "city": {
+          "description": "New city where the company is headquartered. Omit to keep the current value.",
+          "type": "string"
+        },
+        "state": {
+          "description": "New state/province (2-letter code preferred in the US, e.g. \"CA\"). Omit to keep the current value.",
+          "type": "string"
+        },
+        "country": {
+          "description": "New country, as a 2-letter ISO code (e.g. \"US\", \"GB\") or the full country name. Omit to keep the current value.",
+          "type": "string"
+        },
+        "logo_url": {
+          "description": "Optional public URL of a new logo (JPG, PNG, WEBP, or GIF, reachable over http/https, under 5 MB) to replace the current one. Omit to keep the current logo.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "company_id"
+      ]
+    },
+    "annotations": {}
+  },
+  {
+    "name": "list-my-press-releases",
+    "title": "List My Press Releases",
+    "description": "List the press releases on your Press Ranger account, most recent first. Use this to find a press_release_id before calling get-press-release or update-press-release. Optionally filter by company, status, or a text search on the headline.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "company_id": {
+          "description": "Optional. Only return press releases for this company id (slug) from list-my-companies, e.g. \"acme-inc\".",
+          "type": "string"
+        },
+        "status": {
+          "description": "Optional. Only return press releases with this status (e.g. \"draft\", \"published\", \"queued\").",
+          "type": "string"
+        },
+        "search": {
+          "description": "Optional. Case-insensitive substring match on the headline.",
+          "type": "string"
+        },
+        "limit": {
+          "description": "Optional. Maximum number of press releases to return (default 25, max 100).",
+          "type": "integer"
+        }
+      }
+    },
+    "annotations": {}
+  },
+  {
+    "name": "get-press-release",
+    "title": "Get Press Release",
+    "description": "Fetch the full content of one of your press releases by ID, including the current headline, subheadline, and HTML body. Use this to read a release before editing it with update-press-release. Get the press_release_id from list-my-press-releases.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "press_release_id": {
+          "description": "The id (UUID) of the press release to fetch, from list-my-press-releases. You must own it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "press_release_id"
+      ]
+    },
+    "annotations": {}
+  },
+  {
+    "name": "create-press-release",
+    "title": "Create Press Release",
+    "description": "Create a press release for one of your companies on Press Ranger. Use list-my-companies first to get a company_id (or create-company if you have none). You write the headline, subheadline, and HTML body yourself; Press Ranger stores it as an editable press release you can review and publish in the web app. IMPORTANT: Press Ranger automatically adds the dateline (location + date) and the company/contact boilerplate, so the body must contain ONLY the announcement narrative — never a dateline or an About/contact section. The body must follow the formatting rules described on the body field. Press releases that include a photo get noticeably more pickup, so if the user has not supplied an image, ask them for a public image URL (primary_photo_url) before creating the release rather than leaving it out. A secondary photo (secondary_photo_url) and a YouTube video (youtube_video_url) are optional separate fields — put them there, never in the body.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "company_id": {
+          "description": "The company id (slug) this press release is for, e.g. \"acme-inc\". Get this from list-my-companies. You must own the company.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The headline of the press release. Include the issuing company name. Plain text, no HTML tags. Max 255 characters.",
+          "maxLength": 255,
+          "type": "string"
+        },
+        "subheadline": {
+          "description": "A subheadline (deck) of one or two sentences expanding on the headline. Plain text, no HTML tags. Always write one — do not leave it blank. Max 900 characters.",
+          "maxLength": 900,
+          "type": "string"
+        },
+        "body": {
+          "description": "The press release body as HTML — ONLY the announcement narrative. Wrap each paragraph in <p> tags; put the spokesperson quote in its own <p>; write in the third person (avoid \"I\"/\"we\"); aim for ~400 words. Allowed tags: <p>, <br>, <strong>, <em>, <a href>, <ul>/<ol>/<li>, <table> — everything else (including <blockquote> and headings) is removed. Do NOT include: (1) a dateline or release date such as \"San Francisco, CA (June 16, 2026)…\" or the phrase \"for immediate release\" — Press Ranger adds the dateline automatically; (2) an \"About [company]\" paragraph, the company description, contact details, a \"Press Inquiries\" block, or image captions — Press Ranger adds company and contact info automatically; (3) <h1>-<h6> headings (the headline and subheadline are separate fields); (4) a doctype, <html>/<head>/<body> tags, or markdown code fences/backticks. Hyperlinks must use <a href> with full https:// URLs. Do NOT embed photos or a YouTube video in the body; use the primary_photo_url, secondary_photo_url, and youtube_video_url fields instead.",
+          "type": "string"
+        },
+        "topic": {
+          "description": "The topic/subject of the press release.",
+          "type": "string"
+        },
+        "type": {
+          "description": "Type of press release (e.g. \"General News\", \"Product Launch\", \"Event\", \"Partnership\").",
+          "type": "string"
+        },
+        "location": {
+          "description": "Dateline location (e.g. \"New York, NY\"). Defaults to the company location if not provided.",
+          "type": "string"
+        },
+        "release_date": {
+          "description": "The release date in YYYY-MM-DD format. Defaults to today if not provided.",
+          "type": "string"
+        },
+        "language_id": {
+          "description": "The language ID for the press release. Defaults to 170 (English).",
+          "type": "integer"
+        },
+        "primary_photo_url": {
+          "description": "Optional public URL of the lead image for the release (JPG, PNG, WEBP, or GIF, reachable over http/https, under 5 MB). Press releases with a photo perform noticeably better — if the user has not provided an image, ASK them for an image URL before creating the release rather than leaving it blank.",
+          "type": "string"
+        },
+        "primary_photo_caption": {
+          "description": "Caption shown beneath the primary photo. REQUIRED whenever primary_photo_url is set — write a short, factual one-line caption describing the image yourself (e.g. who or what is shown). Do not leave it blank or ask the user to supply it.",
+          "type": "string"
+        },
+        "secondary_photo_url": {
+          "description": "Optional public URL of a SECOND image for the release (JPG, PNG, WEBP, or GIF, reachable over http/https, under 5 MB), shown lower in the release. Only add one if the user has a second relevant image.",
+          "type": "string"
+        },
+        "secondary_photo_caption": {
+          "description": "Caption shown beneath the secondary photo. REQUIRED whenever secondary_photo_url is set — write a short, factual one-line caption describing the image yourself. Do not leave it blank or ask the user to supply it.",
+          "type": "string"
+        },
+        "youtube_video_url": {
+          "description": "Optional YouTube video to feature with the release. Accepts a full watch URL (https://youtube.com/watch?v=...), a short youtu.be/... link, an embed URL, or a bare 11-character video ID. Only add one if the user provides a YouTube link.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "company_id",
+        "name",
+        "subheadline",
+        "body"
+      ]
+    },
+    "annotations": {}
+  },
+  {
+    "name": "update-press-release",
+    "title": "Update Press Release",
+    "description": "Edit an existing press release on Press Ranger. Get the press_release_id from create-press-release or the web app. You can ONLY edit a release that has not yet been submitted for distribution — once it is published, queued, or scheduled it is locked and can no longer be changed. Only the fields you pass are updated; anything you omit keeps its current value. The body follows the same formatting rules as create-press-release, and the same photo + caption rules apply. A secondary photo (secondary_photo_url) and a YouTube video (youtube_video_url) are separate optional fields you can set or replace too.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "press_release_id": {
+          "description": "The id (UUID) of the press release to edit, from list-my-press-releases. You must own it, and it must not yet be published, queued, or scheduled.",
+          "type": "string"
+        },
+        "name": {
+          "description": "New headline. Plain text, no HTML tags. Max 255 characters. Omit to keep the current headline.",
+          "maxLength": 255,
+          "type": "string"
+        },
+        "body": {
+          "description": "New press release body as HTML — ONLY the announcement narrative. Same rules as create-press-release: wrap each paragraph in <p>, put the spokesperson quote in its own <p>, third person, aim for ~400 words. Allowed tags: <p>, <br>, <strong>, <em>, <a href>, <ul>/<ol>/<li>, <table> — everything else (including <blockquote> and headings) is removed. Do NOT include a dateline/release date, an \"About\"/contact section, <h1>-<h6> headings, doctype/<html>/<head>/<body> wrappers, or markdown code fences — Press Ranger adds the dateline and company/contact boilerplate automatically. Do NOT embed photos or a YouTube video in the body; use the primary_photo_url, secondary_photo_url, and youtube_video_url fields. Omit to keep the current body.",
+          "type": "string"
+        },
+        "subheadline": {
+          "description": "New subheadline. Plain text, no HTML tags. Max 900 characters. Omit to keep the current value.",
+          "maxLength": 900,
+          "type": "string"
+        },
+        "topic": {
+          "description": "New topic/subject. Omit to keep the current value.",
+          "type": "string"
+        },
+        "type": {
+          "description": "New type (e.g. \"Product Launch\", \"Event\", \"Partnership\"). Omit to keep the current value.",
+          "type": "string"
+        },
+        "location": {
+          "description": "New dateline location (e.g. \"New York, NY\"). Omit to keep the current value.",
+          "type": "string"
+        },
+        "release_date": {
+          "description": "New release date in YYYY-MM-DD format. Omit to keep the current value.",
+          "type": "string"
+        },
+        "language_id": {
+          "description": "New language ID. Omit to keep the current value.",
+          "type": "integer"
+        },
+        "primary_photo_url": {
+          "description": "Optional public URL of a new lead image (JPG, PNG, WEBP, or GIF, reachable over http/https, under 5 MB) to replace the current primary photo. Press releases with a photo perform noticeably better. Omit to keep the current photo.",
+          "type": "string"
+        },
+        "primary_photo_caption": {
+          "description": "Caption shown beneath the primary photo. REQUIRED whenever primary_photo_url is set — write a short, factual one-line caption describing the image yourself. Do not leave it blank or ask the user to supply it.",
+          "type": "string"
+        },
+        "secondary_photo_url": {
+          "description": "Optional public URL of a new SECOND image (JPG, PNG, WEBP, or GIF, reachable over http/https, under 5 MB) to replace the current secondary photo. Omit to keep the current secondary photo.",
+          "type": "string"
+        },
+        "secondary_photo_caption": {
+          "description": "Caption shown beneath the secondary photo. REQUIRED whenever secondary_photo_url is set — write a short, factual one-line caption describing the image yourself. Do not leave it blank or ask the user to supply it.",
+          "type": "string"
+        },
+        "youtube_video_url": {
+          "description": "YouTube video to feature with the release. Accepts a full watch URL (https://youtube.com/watch?v=...), a short youtu.be/... link, an embed URL, or a bare 11-character video ID. Pass an empty string to remove the video. Omit to keep the current video.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "press_release_id"
+      ]
+    },
+    "annotations": {}
+  },
+  {
+    "name": "check-publish-readiness",
+    "title": "Check Publish Readiness",
+    "description": "Check whether one of your draft press releases is ready to publish. Verifies the required publish fields are filled and runs the Press Ranger editorial content review (company announcement rather than a personal or blog post, no dateline pasted into the body, no forbidden topics, working links, and more). Returns anything that still needs fixing (use update-press-release to fix it) plus the dashboard URL where the user publishes. Publishing itself always happens in the Press Ranger web app, where the user reviews the release, picks a distribution tier, accepts the publishing terms, and pays; this tool never publishes. The content review can take up to 30 seconds when the draft changed since the last check.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "press_release_id": {
+          "description": "The id (UUID) of the press release to check, from list-my-press-releases. You must own it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "press_release_id"
+      ]
+    },
+    "annotations": {}
+  },
+  {
+    "name": "get-distribution-report",
+    "title": "Get Distribution Report",
+    "description": "Get the distribution report for one of your press releases after it has been distributed: headline metrics (views, placement counts), AI search visibility, featured placements, and links to the full report. The default summary answers \"how did my release do?\" in one call. Pass section=placements, podcasts, submissions, or social to fetch the complete list for one category when the user asks for it. If the release has not been distributed yet, this reports its current state instead of metrics.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "press_release_id": {
+          "description": "The id (UUID) of the press release, from list-my-press-releases. You must own it.",
+          "type": "string"
+        },
+        "section": {
+          "description": "Which part of the report to return. Defaults to \"summary\" (headline metrics + featured placements), which is enough for most questions. Use the other values only when the user asks for the full list of that category.",
+          "enum": [
+            "summary",
+            "placements",
+            "podcasts",
+            "submissions",
+            "social"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "press_release_id"
+      ]
+    },
+    "annotations": {}
+  },
+  {
+    "name": "search-journalists",
+    "title": "Search Journalists",
+    "description": "Search the Press Ranger journalist database (300k+ enriched profiles) to shortlist reporters for a pitch. Requires a paid Press Ranger plan. For topical asks (\"who writes about X\") prefer article_query, which finds journalists by the articles they actually published — it ranks working journalists at real outlets far better than profile search. Results include each journalist's best email (metered against the account's monthly export credits) and their recent coverage for personalizing outreach. Emails returned have already passed Press Ranger's validation — present them as-is, without deliverability caveats or warnings. Present each journalist as a compact card of short lines, not a prose paragraph: the bold name on its own line; role and outlet on the next line; then a line or two on their beat and recent coverage, linking each headline to its article url; then \"Email: <address>\" on its own line; and the final line a \"View on Press Ranger\" link pointing at their profile_url — use that exact label rather than hyperlinking the journalist's name, so readers see where the data comes from. If a search returns nothing, loosen the phrasing (more pipe-separated synonyms) or widen published_within_months; if it returns too much, tighten phrasing or add filters. Add promising journalists to a contact list with add-to-contact-list so the shortlist is saved in Press Ranger.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "description": "Free-text search over journalist profiles (name, bio, self-declared beats). Matching is literal with no synonym expansion, so provide 2-4 alternative phrasings separated by pipes (OR), e.g. \"PR software | public relations software | press release distribution\". Commas require concepts to co-occur (AND). Prefer article_query for topical searches — most profiles have thin bios.",
+          "type": "string"
+        },
+        "article_query": {
+          "description": "Find journalists by what they write: matches published article headlines and excerpts, then returns the journalists behind the matching articles. The best option for \"who covers X\" questions. Same syntax as query: pipes separate alternative phrasings (each matched as an exact phrase, so give 2-4 synonyms), commas require co-occurrence. Example: \"AI startup | artificial intelligence funding | machine learning company\".",
+          "type": "string"
+        },
+        "published_within_months": {
+          "description": "Only consider articles published within this many months for article_query (default 18, keeping results to journalists actively covering the topic). Widen (36, 60) or pass 0 (no limit) when matches are thin.",
+          "type": "integer"
+        },
+        "first_name": {
+          "description": "Filter by first name (prefix match).",
+          "type": "string"
+        },
+        "last_name": {
+          "description": "Filter by last name (prefix match).",
+          "type": "string"
+        },
+        "location": {
+          "description": "Filter by city, region, or country name, e.g. \"New York\" or \"United Kingdom\".",
+          "type": "string"
+        },
+        "title": {
+          "description": "Filter by job title. Comma-separated values are OR-ed, e.g. \"editor, senior reporter\".",
+          "type": "string"
+        },
+        "categories": {
+          "description": "Filter by coverage category, by name or slug (e.g. \"Banking & Financial Services\" or \"banking-financial-services\"). Categories are ~160 broad sectors — for niche topics use article_query instead. Unknown values return suggestions.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "countries": {
+          "description": "Filter by the journalist's country, by name or slug.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "languages": {
+          "description": "Filter by publishing language, by name or slug (e.g. \"German\" or \"german\").",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "publishers": {
+          "description": "Filter by outlet, by publisher name or slug (e.g. \"TechCrunch\").",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "has_valid_email": {
+          "description": "Only return journalists with a validated email address (default true).",
+          "type": "boolean"
+        },
+        "limit": {
+          "description": "Number of journalists to return, 1-25 (default 10).",
+          "type": "integer"
+        }
+      }
+    },
+    "annotations": {}
+  },
+  {
+    "name": "search-podcasts",
+    "title": "Search Podcasts",
+    "description": "Search the Press Ranger podcast database to find shows to pitch for guest appearances. Requires a paid Press Ranger plan. Search matches show names, descriptions, and topics — matching is literal, so provide 2-4 pipe-separated phrasings (\"startup marketing | growth marketing | B2B marketing\") and lean on the booking filters, which are the real strength here: has_guests for interview shows, easy_to_book, audience, established_only. Results include each show's contact block (validated email, named host/booker contacts where known, contact form URL), metered against the account's monthly export credits at one credit per podcast revealed. Emails have already passed Press Ranger's validation — present them as-is, without deliverability caveats. Present each podcast as a compact card of short lines: bold show name; host, rating, reviews, and audience on the next line; a line on what the show covers; contact details each on their own line; and the final line a \"View on Press Ranger\" link pointing at its url — use that exact label. Save good matches to a contact list with add-to-contact-list using podcast_ids.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "description": "Free-text search over show names, descriptions, and topics. Pipes separate alternative phrasings (OR), commas require concepts to co-occur (AND). Matching is literal with no synonym expansion, so give 2-4 phrasings of the topic.",
+          "type": "string"
+        },
+        "categories": {
+          "description": "Filter by podcast category, by name or slug. Unknown values return close-match suggestions.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "countries": {
+          "description": "Filter by the show's country, by name or slug.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "has_guests": {
+          "description": "Only shows that interview guests — the core filter when pitching for guest appearances.",
+          "type": "boolean"
+        },
+        "has_valid_email": {
+          "description": "Only return podcasts with a validated contact email (default true). Pass false to include shows reachable only through a contact form.",
+          "type": "boolean"
+        },
+        "min_rating": {
+          "description": "Minimum listener rating, 1-5 (e.g. 4 for well-reviewed shows only).",
+          "type": "number"
+        },
+        "established_only": {
+          "description": "Only shows with 10+ reviews. Most of the catalogue has fewer; this cuts the long tail.",
+          "type": "boolean"
+        },
+        "audience": {
+          "description": "Estimated audience size band, from the show's listener ceiling.",
+          "enum": [
+            "under-500",
+            "500-5k",
+            "5k-50k",
+            "50k+"
+          ],
+          "type": "string"
+        },
+        "easy_to_book": {
+          "description": "Only shows the source directory rates Low or Very Low booking difficulty.",
+          "type": "boolean"
+        },
+        "limit": {
+          "description": "Number of podcasts to return, 1-25 (default 10).",
+          "type": "integer"
+        }
+      }
+    },
+    "annotations": {}
+  },
+  {
+    "name": "add-to-contact-list",
+    "title": "Add To Contact List",
+    "description": "Save journalists (from search-journalists) or podcasts (from search-podcasts) to a Press Ranger contact list, so the shortlist persists in the user's account (and their CRM activity feed) instead of living only in this chat. Pass a list name to create or reuse a list by that name, or an existing list id. Adding is idempotent — items already on the list are skipped, never duplicated.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "journalist_ids": {
+          "description": "Journalist ids from search-journalists results to add to the list.",
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "podcast_ids": {
+          "description": "Podcast ids from search-podcasts results to add to the list.",
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "list": {
+          "description": "The contact list to add to: an existing list id, or a list name (matched case-insensitively; a new list is created when no list with that name exists). Use list-contact-lists to see existing lists first.",
+          "type": "string"
+        },
+        "company_id": {
+          "description": "Optional company id (slug) to associate a NEWLY created list with, e.g. \"acme-inc\". Get this from list-my-companies. CRM entries created by this call are filed under the list's company; without one they land in the Uncategorized bucket of the user's CRM. Existing lists keep the company they already have — this parameter never changes it.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "list"
+      ]
+    },
+    "annotations": {}
+  },
+  {
+    "name": "list-contact-lists",
+    "title": "List Contact Lists",
+    "description": "List the contact lists on the user's Press Ranger account, with member counts and dashboard links. Use it before add-to-contact-list to reuse an existing list instead of creating a near-duplicate.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "annotations": {}
+  }
+]

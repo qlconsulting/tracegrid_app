@@ -1,0 +1,137 @@
+{
+  "nodes": [
+    {
+      "id": "start",
+      "type": "start",
+      "label": "Upgraded account template"
+    },
+    {
+      "id": "enabled",
+      "type": "condition",
+      "label": "Template enabled for validation?"
+    },
+    {
+      "id": "setup",
+      "type": "step",
+      "label": "Report required setup"
+    },
+    {
+      "id": "access",
+      "type": "step",
+      "label": "Validate credential grants and settings"
+    },
+    {
+      "id": "account",
+      "type": "step",
+      "label": "Record receipts and verify account"
+    },
+    {
+      "id": "inventory",
+      "type": "step",
+      "label": "Read dedicated table and monitors"
+    },
+    {
+      "id": "mode",
+      "type": "condition",
+      "label": "Choose configured operating mode"
+    },
+    {
+      "id": "validate",
+      "type": "step",
+      "label": "Report assignments and capacity gaps"
+    },
+    {
+      "id": "allocate",
+      "type": "loop",
+      "label": "Create and checkpoint eight approved additions"
+    },
+    {
+      "id": "review",
+      "type": "loop",
+      "label": "Review eight existing monitor notes"
+    },
+    {
+      "id": "reconcile",
+      "type": "tryCatch",
+      "label": "Stop and preserve uncertain changes"
+    },
+    {
+      "id": "end",
+      "type": "end",
+      "label": "Save outcome or setup status"
+    }
+  ],
+  "edges": [
+    {
+      "source": "start",
+      "target": "enabled"
+    },
+    {
+      "source": "enabled",
+      "target": "setup",
+      "label": "No"
+    },
+    {
+      "source": "setup",
+      "target": "end"
+    },
+    {
+      "source": "enabled",
+      "target": "access",
+      "label": "Yes"
+    },
+    {
+      "source": "access",
+      "target": "account"
+    },
+    {
+      "source": "account",
+      "target": "inventory"
+    },
+    {
+      "source": "inventory",
+      "target": "mode"
+    },
+    {
+      "source": "mode",
+      "target": "validate",
+      "label": "Validate"
+    },
+    {
+      "source": "mode",
+      "target": "allocate",
+      "label": "Allocate"
+    },
+    {
+      "source": "mode",
+      "target": "review",
+      "label": "Review"
+    },
+    {
+      "source": "validate",
+      "target": "end"
+    },
+    {
+      "source": "allocate",
+      "target": "end"
+    },
+    {
+      "source": "review",
+      "target": "end"
+    },
+    {
+      "source": "allocate",
+      "target": "reconcile",
+      "label": "Error"
+    },
+    {
+      "source": "review",
+      "target": "reconcile",
+      "label": "Error"
+    },
+    {
+      "source": "reconcile",
+      "target": "end"
+    }
+  ]
+}

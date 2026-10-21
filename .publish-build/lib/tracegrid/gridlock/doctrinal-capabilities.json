@@ -1,0 +1,2392 @@
+{
+  "version": 1,
+  "note": "GRIDLOCK's doctrinal capability layer: the stage between an operator's intake and the Abstract MCP Categories. Every entry in 'terms' must appear in a reviewed U.S. defense or intelligence publication; scripts/gridlock/index_doctrine.py records the page it appears on in doctrine-index.json, and the tests fail if one is missing. 'aliases' are operator phrasings that stand for one of those cited terms, so a match on an alias is still attributed to doctrine. 'cues' choose among a capability's categories: when a mission names none of them, every category of the capability applies. Weights: 1.5 for a distinct doctrinal term, 1 for a specific one, 0.6 for a common word that needs corroboration. Aliases weigh 1 unless marked lighter. A capability is inferred at 1.0 and counts as heavy doctrinal language at 2.0. The first four capabilities are the owner's mandated concepts; the rest cover the categories those four do not reach.",
+  "thresholds": {
+    "infer": 1.0,
+    "heavy": 2.0,
+    "alias": 1.0
+  },
+  "negations": [
+    "do not",
+    "don't",
+    "dont",
+    "no need for",
+    "no need to",
+    "without",
+    "exclude",
+    "excluding",
+    "skip",
+    "ignore",
+    "not interested in",
+    "avoid",
+    "leave out",
+    "no",
+    "excl",
+    "w/o",
+    "should not",
+    "shouldn't",
+    "shouldnt",
+    "must not",
+    "mustn't",
+    "mustnt",
+    "not including",
+    "not to",
+    "not fussed about",
+    "not bothered about",
+    "not bothered with",
+    "not after",
+    "not looking at",
+    "not looking for",
+    "doesn't want",
+    "does not want",
+    "doesnt want",
+    "doesn't need",
+    "does not need",
+    "doesnt need",
+    "won't need",
+    "will not need",
+    "wont need",
+    "won't require",
+    "will not require",
+    "wont require",
+    "rather you didn't",
+    "rather you did not",
+    "rather you didnt",
+    "prefer you didn't",
+    "prefer you did not",
+    "prefer you didnt",
+    "rather we didn't",
+    "rather we did not",
+    "hard pass on",
+    "not bother with",
+    "not bother about",
+    "pass on",
+    "won't be needing",
+    "will not be needing",
+    "wont be needing",
+    "won't be using",
+    "will not be using",
+    "wont be using",
+    "won't use",
+    "will not use",
+    "wont use",
+    "passing on",
+    "not doing",
+    "not include",
+    "can we not",
+    "could we not",
+    "keine",
+    "kein",
+    "keinen",
+    "ni",
+    "please not",
+    "kindly not",
+    "you not",
+    "possible to not",
+    "possible not to",
+    "mind skipping",
+    "mind dropping",
+    "mind removing",
+    "mind cutting",
+    "mind excluding",
+    "mind ignoring",
+    "mind omitting",
+    "mind leaving out",
+    "mind not",
+    "that we not",
+    "that you not",
+    "decided against",
+    "decide against",
+    "opted against",
+    "let's not",
+    "lets not",
+    "let us not",
+    "rather you left out",
+    "rather we left out",
+    "prefer you left out",
+    "prefer we left out",
+    "rather you omitted",
+    "rather you skipped",
+    "rather you dropped",
+    "rather you excluded",
+    "rather not have",
+    "rather not include",
+    "rather not cover",
+    "rather not see",
+    "rather not get",
+    "no real need for",
+    "no real need to",
+    "not asking you to",
+    "not asking us to",
+    "no need of",
+    "under no circumstances",
+    "under no circumstances should you",
+    "under no circumstances should we",
+    "on no account",
+    "on no account should you",
+    "on no account should we",
+    "shall not",
+    "shan't",
+    "shant",
+    "ruled out",
+    "rules out",
+    "zero effort on",
+    "zero effort into",
+    "zero time on",
+    "zero time into",
+    "zero hours on",
+    "zero hours into",
+    "no effort on",
+    "no time on",
+    "no hours on",
+    "not a minute on",
+    "do not have need of",
+    "don't have need of",
+    "dont have need of",
+    "zero coverage of",
+    "zero coverage on",
+    "zero coverage about",
+    "not covering",
+    "not pursuing",
+    "doesn't require",
+    "does not require",
+    "doesnt require",
+    "don't require",
+    "do not require",
+    "dont require",
+    "not wanting",
+    "isn't interested in",
+    "isnt interested in",
+    "aren't interested in",
+    "arent interested in",
+    "won't be touching",
+    "will not be touching",
+    "wont be touching",
+    "not needing",
+    "not bothering with",
+    "not bothering about",
+    "needn't bother with",
+    "neednt bother with",
+    "need not bother with",
+    "needn't bother about",
+    "need not bother about",
+    "we're dropping",
+    "we are dropping",
+    "we're skipping",
+    "we are skipping",
+    "we're excluding",
+    "we are excluding",
+    "we're removing",
+    "we are removing",
+    "we're cutting",
+    "we are cutting",
+    "we're omitting",
+    "we are omitting",
+    "we're ditching",
+    "we are ditching",
+    "we're scrapping",
+    "we are scrapping",
+    "we're descoping",
+    "we are descoping",
+    "we're leaving out",
+    "we are leaving out",
+    "i'm dropping",
+    "i am dropping",
+    "i'm skipping",
+    "i am skipping",
+    "i'm leaving out",
+    "i am leaving out"
+  ],
+  "openingNegations": {
+    "note": "Verbs and phrases that exclude only where a phrase opens, as a request: at the start of a clause, after a comma or a bracket, or after 'and', with any filler before them ('Disregard social media results'; 'Not need the social media, only UN reports'; 'please refrain from contacting the employees'; 'Forget the news and the stock price'; 'drop the crypto exchanges from scope'; '(nix the live feed stuff)'; 'minus the political noise'). Elsewhere they are usually a noun or describe someone else ('the platform's disregard for policy'; 'tankers routinely disregard AIS rules'; 'filings that omit the owner'; 'the price drop'; 'voted to forgo the dividend'). After 'and' they ask only when the phrase before 'and' is a request ('map the shell companies and drop the news angle'), not in a report ('pirates board tankers and remove the transponders') or after a modal, 'to', 'whether', 'if', 'why' or a question word earlier in its phrase ('the junta will dissolve parliament and remove the opposition leaders'; 'track how pirates board tankers and remove the transponders'); a verb of their own after them makes them a name or a subject ('Drop Site News reported ...'). A word in 'unlessFollowedBy' right after a phrase, a number or a question word means it excludes nothing ('drop in exports'; 'drop a pin'; 'drop pins on each port call'; 'drop links in the chat'; 'drop houses run by the cartel'; 'drop shipping'; 'remove my address from people-finder sites'; 'disregard for safety'; 'forget me not'; 'minus 40 degrees'; 'forget what I said about social media'), and so does 'remove' when what follows 'from' is no deliverable ('remove the posts from X'), and 'drop' that puts something somewhere ('drop the seizures into the shared timeline'; 'drop any breaking news in the Slack channel'; 'drop the latest headlines here', within its own piece). In a clause that opens with a condition, or with a condition or a time limit after them in their piece ('if', 'unless', 'once', 'as soon as', 'until', 'pending'), they only set their words aside ('stop monitoring the channels once the offensive ends'; 'hold off on the financial angle until the registry results come back'). Reviews 18 and 19 added 'spare yourself', 'stop' before what it stops ('stop the hourly feed'), and the quantities that leave out every word ('nothing at all on', 'nothing whatsoever on', 'not a single word on', 'not one sentence about', 'not even a mention of'), which, like 'nothing on', ask only as a request, not as a finding ('Checked the archives - not a word on the vessel').",
+    "phrases": [
+      "disregard",
+      "omit",
+      "stay away from",
+      "steer clear of",
+      "refrain from",
+      "hold off on",
+      "forget",
+      "forget about",
+      "drop",
+      "remove",
+      "forgo",
+      "forego",
+      "nix",
+      "minus",
+      "not need",
+      "stop monitoring",
+      "stop tracking",
+      "stop pulling",
+      "stop collecting",
+      "stop watching",
+      "stop following",
+      "stop using",
+      "stop searching",
+      "stop scraping",
+      "stop including",
+      "stop citing",
+      "stop covering",
+      "stop relying on",
+      "ditch",
+      "cut",
+      "cut out",
+      "take out",
+      "strip out",
+      "omitting",
+      "leaving out",
+      "spare me",
+      "spare us",
+      "spare yourself",
+      "spare yourselves",
+      "kill",
+      "leave aside",
+      "scrap",
+      "nothing on",
+      "nothing about",
+      "nothing from",
+      "nothing regarding",
+      "nothing related to",
+      "nothing to do with",
+      "bin",
+      "strike",
+      "axe",
+      "set aside",
+      "put aside",
+      "scratch",
+      "shelve",
+      "park",
+      "descope",
+      "switch off",
+      "turn off",
+      "sans",
+      "disconsider",
+      "desconsider",
+      "nothing at all on",
+      "nothing at all about",
+      "nothing whatsoever on",
+      "nothing whatsoever about",
+      "not a single word on",
+      "not a single word about",
+      "not a word on",
+      "not a word about",
+      "not one word on",
+      "not a line on",
+      "not even a line on",
+      "stop",
+      "not one sentence about",
+      "not one sentence on",
+      "not a sentence about",
+      "not a sentence on",
+      "not a single sentence about",
+      "not a single sentence on",
+      "not one line on",
+      "not even a mention of",
+      "not a mention of",
+      "nothing concerning",
+      "nothing relating to",
+      "nothing involving",
+      "lose",
+      "untick",
+      "uncheck",
+      "deselect",
+      "toggle off",
+      "dispense with",
+      "do without",
+      "cancel",
+      "cease",
+      "wind down",
+      "unsubscribe from",
+      "unsubscribe us from",
+      "unsubscribe me from",
+      "negative on"
+    ],
+    "unlessFollowedBy": [
+      "in",
+      "of",
+      "by",
+      "from",
+      "to",
+      "at",
+      "on",
+      "after",
+      "since",
+      "off",
+      "below",
+      "above",
+      "sharply",
+      "me",
+      "it",
+      "out",
+      "and",
+      "or",
+      "a",
+      "an",
+      "my",
+      "our",
+      "us",
+      "shipping",
+      "for",
+      "pin",
+      "pins",
+      "link",
+      "links",
+      "house",
+      "houses",
+      "zone",
+      "zones",
+      "box",
+      "boxes",
+      "site",
+      "sites",
+      "points"
+    ]
+  },
+  "narrowings": {
+    "note": "Phrases that set words aside without excluding a whole category. The words after them count as no evidence, for doctrine, cues and similarity alike, but no category is excluded, because 'people search sites for the subject, but not his contact details' still asks for people sourcing, and 'all outlets except state media' may describe rather than ask; a contrast such as 'a supply-chain check, not a criminal investigation' asks for nothing either. 'phrases' narrow wherever they appear ('corporate filings rather than stock prices'); 'openingPhrases' narrow only where they open a phrase, at the start of a clause, after a comma or after 'and' ('the directors, not the stock prices'; 'the directors, never the stock prices'), except that an order opening with 'never' reads as one with 'do not' ('Never pull market data'; 'map the directors and never pull market data'). A word in 'unlessFollowedBy' right after a phrase means it narrows nothing ('not only', 'not many', 'except when', 'other than that'). Inside a negation's reach, a contrast keeps what follows it ('no sources other than court records'), and an opening 'not' or 'never' goes on with the negation ('avoid the blogs and never pull stock prices'). After 'nothing' or 'none' a contrast means 'only' ('use nothing except police reports').",
+    "phrases": [
+      "rather than",
+      "instead of",
+      "other than",
+      "except",
+      "save for",
+      "barring"
+    ],
+    "openingPhrases": [
+      "not",
+      "never"
+    ],
+    "unlessFollowedBy": [
+      "only",
+      "just",
+      "merely",
+      "simply",
+      "least",
+      "yet",
+      "necessarily",
+      "sure",
+      "quite",
+      "exactly",
+      "entirely",
+      "always",
+      "even",
+      "limited",
+      "clear",
+      "many",
+      "much",
+      "all",
+      "every",
+      "everyone",
+      "everything",
+      "since",
+      "surprisingly",
+      "unlike",
+      "until",
+      "long",
+      "far",
+      "enough",
+      "likely",
+      "unlikely",
+      "certain",
+      "obvious",
+      "often",
+      "now",
+      "so",
+      "too",
+      "very",
+      "really",
+      "available",
+      "applicable",
+      "that",
+      "when",
+      "if",
+      "where",
+      "whether",
+      "unless",
+      "because",
+      "to"
+    ]
+  },
+  "affirmations": {
+    "note": "Phrases that start like a negation but ask for something, describe something or name a doctrinal term. Each one is read as written and negates nothing (a statement of what someone has or sells: 'we don't have the register', 'we don't sell telemetry for that strait'; 'no later than Friday'; 'not more than two pages'; 'the site is no longer online'; 'the no-strike list'; 'no sign of troop movements'; 'skip trace the registered agent'; 'without delay'; 'not a lot'; a retraction: 'ignore my earlier message', 'disregard what I said', 'scratch that', which also takes back the instruction after it, up to the next 'and', 'or', 'but' or 'then': 'ignore the earlier instruction to skip Telegram', while 'scratch that and skip the news' excludes). 'requests' pair every lead with every verb that undoes it, and each pair asks for what follows ('don't forget the stock price moves'; 'never overlook'; 'the report must not exclude the bot activity'; 'try not to skip the police reports'; 'don't hesitate to pull the bank records'; a double negative: 'there's no reason to drop the court filings', 'no need to cut the bank section', 'under no circumstances skip the flight data'); a request also ends any exclusion before it. A word in 'unlessFollowedBy' right after a phrase means the negation stands ('no longer need the sweep'; 'there is no need to pull prices'). The 'absence' phrases state what exists ('there are no reliable sources on the cartel'; 'there were no arrests in the raid'), also after a check or a question ('confirm there are no propaganda campaigns'; 'why is there no police report'); after 'make sure', before 'in scope' or 'needed', or about the product to come, they exclude as usual ('make sure there are no blogs in the results'; 'there are no stock prices in scope'; 'there will be no social media sourcing in this product'). 'Way' or 'chance' after 'there is no' keep a double negation only before a second negation ('there's no way we can leave out the transfers'); otherwise they state what is possible ('there is no way to verify the casualty claims').",
+    "requests": {
+      "leads": [
+        "don't",
+        "do not",
+        "dont",
+        "never",
+        "must not",
+        "mustn't",
+        "mustnt",
+        "should not",
+        "shouldn't",
+        "shouldnt",
+        "can't afford to",
+        "cannot afford to",
+        "cant afford to",
+        "can't",
+        "cant",
+        "cannot",
+        "wouldn't",
+        "wouldnt",
+        "would not",
+        "won't",
+        "wont",
+        "will not",
+        "not to",
+        "not",
+        "don't want to",
+        "do not want to",
+        "dont want to",
+        "no need to",
+        "no reason to",
+        "under no circumstances",
+        "on no account",
+        "in no case",
+        "at no point",
+        "at no time",
+        "under no circumstances should you",
+        "under no circumstances should we",
+        "on no account should you",
+        "on no account should we",
+        "let's not",
+        "lets not",
+        "let us not"
+      ],
+      "verbs": [
+        "forget",
+        "miss",
+        "overlook",
+        "neglect",
+        "skip",
+        "ignore",
+        "leave out",
+        "exclude",
+        "omit",
+        "disregard",
+        "drop",
+        "remove",
+        "avoid",
+        "stop",
+        "lose sight of",
+        "rule out",
+        "underestimate",
+        "discount",
+        "dismiss",
+        "write off",
+        "hesitate",
+        "hold back",
+        "be afraid",
+        "be shy",
+        "wait to",
+        "wait for",
+        "cut",
+        "scrap",
+        "ditch",
+        "bin",
+        "kill",
+        "axe",
+        "nix",
+        "shelve",
+        "toss",
+        "chuck",
+        "lose",
+        "switch off",
+        "turn off",
+        "untick",
+        "uncheck",
+        "deselect",
+        "toggle off",
+        "dispense with",
+        "do without"
+      ]
+    },
+    "gerundRequests": {
+      "leads": [
+        "avoid"
+      ],
+      "verbs": [
+        "missing",
+        "forgetting",
+        "overlooking",
+        "neglecting",
+        "skipping",
+        "ignoring",
+        "leaving out",
+        "excluding",
+        "omitting",
+        "dropping",
+        "losing",
+        "losing sight of",
+        "underestimating",
+        "dismissing",
+        "discounting"
+      ]
+    },
+    "phrases": [
+      "no doubt",
+      "no matter",
+      "no later than",
+      "no earlier than",
+      "no less than",
+      "no more than",
+      "no fewer than",
+      "no strike list",
+      "no fly zone",
+      "no go zone",
+      "no go area",
+      "no man's land",
+      "no longer",
+      "no one",
+      "not to mention",
+      "don't know",
+      "do not know",
+      "dont know",
+      "no stone unturned",
+      "without delay",
+      "without fail",
+      "without exception",
+      "without doubt",
+      "without a doubt",
+      "with or without",
+      "not more than",
+      "not less than",
+      "not later than",
+      "not earlier than",
+      "not fewer than",
+      "no older than",
+      "not older than",
+      "not a single",
+      "not a lot",
+      "not one",
+      "no sign of",
+      "no signs of",
+      "no sign that",
+      "no evidence of",
+      "no evidence that",
+      "no indication of",
+      "no indications of",
+      "no indication that",
+      "no trace of",
+      "no results for",
+      "no hits for",
+      "no matches for",
+      "no match for",
+      "no luck",
+      "goes without saying",
+      "go without saying",
+      "went without saying",
+      "skip trace",
+      "skip tracing",
+      "skip traced",
+      "skiptrace",
+      "skiptracing",
+      "no skipping",
+      "no ignoring",
+      "no omitting",
+      "no idea",
+      "no hurry",
+      "no rush",
+      "no surprise",
+      "no surprises",
+      "no wonder",
+      "no problem",
+      "no worries",
+      "skip to",
+      "skip ahead",
+      "no leaving out",
+      "no dropping",
+      "no excuses",
+      "no excuse",
+      "no exceptions",
+      "ignore my earlier",
+      "ignore my previous",
+      "ignore what i said",
+      "disregard my earlier",
+      "disregard my previous",
+      "disregard what i said",
+      "forget my earlier",
+      "forget my previous",
+      "forget what i said",
+      "never mind what i said",
+      "scratch my earlier",
+      "ignore my last",
+      "disregard my last",
+      "forget my last",
+      "scratch my last",
+      "ignore what i wrote",
+      "disregard what i wrote",
+      "forget what i wrote",
+      "ignore the earlier instruction",
+      "ignore the previous instruction",
+      "disregard the earlier instruction",
+      "disregard the previous instruction",
+      "scratch that",
+      "no comment",
+      "no joy",
+      "no dice",
+      "no reply",
+      "no replies",
+      "no response",
+      "no responses",
+      "no answer",
+      "no word",
+      "no clue",
+      "no callback",
+      "no confirmation",
+      "no movement",
+      "no change",
+      "no changes",
+      "no mention of",
+      "no mentions of",
+      "no reports of",
+      "no report of",
+      "no record of",
+      "no i meant",
+      "no i mean",
+      "no we meant",
+      "no we mean",
+      "no sorry",
+      "no wait",
+      "no actually",
+      "don't have",
+      "do not have",
+      "dont have",
+      "don't own",
+      "do not own",
+      "dont own",
+      "don't yet",
+      "do not yet",
+      "dont yet",
+      "don't think",
+      "do not think",
+      "dont think",
+      "don't understand",
+      "do not understand",
+      "dont understand",
+      "don't mind",
+      "do not mind",
+      "dont mind",
+      "don't trust",
+      "do not trust",
+      "dont trust",
+      "don't believe",
+      "do not believe",
+      "dont believe",
+      "don't panic",
+      "do not panic",
+      "dont panic",
+      "without breaking the bank",
+      "remove all doubt",
+      "remove any doubt",
+      "ignore my msg",
+      "ignore my message",
+      "ignore my note",
+      "ignore my email",
+      "ignore my comment",
+      "ignore that message",
+      "ignore that msg",
+      "disregard my msg",
+      "disregard my message",
+      "disregard my note",
+      "disregard my email",
+      "forget my msg",
+      "forget my message",
+      "forget my note",
+      "forget my email",
+      "scratch my msg",
+      "scratch my message",
+      "never mind my message",
+      "never mind my msg",
+      "don't sell",
+      "do not sell",
+      "dont sell",
+      "don't resell",
+      "do not resell",
+      "dont resell",
+      "don't stock",
+      "do not stock",
+      "dont stock",
+      "don't license",
+      "do not license",
+      "dont license",
+      "don't licence",
+      "do not licence",
+      "dont licence",
+      "no reason not to"
+    ],
+    "unlessFollowedBy": [
+      "need",
+      "needed",
+      "want",
+      "wanted",
+      "require",
+      "required",
+      "requirement",
+      "interest",
+      "interested",
+      "necessary",
+      "point",
+      "reason",
+      "way",
+      "chance"
+    ],
+    "absence": {
+      "phrases": [
+        "there are no",
+        "there is no",
+        "there's no",
+        "there were no",
+        "there was no",
+        "there will be no",
+        "is there no",
+        "are there no",
+        "was there no",
+        "were there no",
+        "is there still no",
+        "are there still no",
+        "there's still no",
+        "there is still no",
+        "there are still no",
+        "there was still no",
+        "there were still no"
+      ],
+      "afterChecks": [
+        "confirm",
+        "verify",
+        "check",
+        "determine",
+        "establish",
+        "validate",
+        "ascertain"
+      ]
+    }
+  },
+  "postNegations": {
+    "note": "Exclusions stated after their object. Each one covers up to two words before it, with a determiner before them, back to a comma or a word that starts another phrase, and a copula between is skipped ('financial background not needed'; 'social media is out of scope'; 'the news isn't required'; 'dark web mentions can be skipped'). A phrase read whole that ends inside that reach is covered whole ('dark web'), and so is a short list of nouns that opens its piece ('stock prices and market commentary are out of scope'). The plainest ones ('not needed', 'out of scope', 'excluded' and the like) may also stand alone after a comma or a dash and cover a short phrase before it. Words after one in its piece must be filler, the deliverable it leaves something out of, what the request is for, a reason or more of the request ('not needed this time'; 'excluded from the sweep'; 'not needed for the cartel sweep'; 'not needed because the client has it'; 'not needed just employment history'); other words say where or when it holds, so it states a rule or a fact ('beneficial ownership disclosure is not required in Delaware'; 'not a priority for Washington right now'), and so does one after a scene set before its object ('In Wyoming, ownership filings aren't required'; 'Under the new procurement rule Chinese firms are excluded'), unless the scene names the deliverable ('For the Karachi sweep, social media is not needed'). Each describes too in a question, in a clause that reports what someone else says or thinks, in the past or present perfect tense, before 'to' or a passive's 'by', before 'of' or 'for' and someone other than the team, within four words after a relative pronoun, after 'whether', 'if' or 'why', and as a one-word adjective or verb before what it qualifies unless 'from' and a deliverable follow ('is a coup off the table?'; 'sanctions are off the table, the minister said'; 'the arrest was unnecessary'; 'companies not required to file accounts'; 'sanctions can be ignored by oligarchs'; 'not a focus of the new commission'; 'the vessels which the sanctions excluded'; 'whether military options are off the table'; 'police using unnecessary force'; 'Telegram has been off limits since the coup'; 'banks excluded from SWIFT', while 'social media excluded from the sweep' asks). Those that may state a rule or a fact ('off limits', 'off the table', 'not a priority', 'not a focus', 'not important', 'not relevant') ask only where they close a clause that opens with their object ('crypto is off the table'), not before more words or after a phrase that sets a scene ('crypto payments are off limits under the new rule'). The rule-or-fact phrases ('off limits', 'off the table', 'not a priority', 'not a focus', 'not important', 'not relevant') ask only where they close a clause that opens with their object, or after a piece that names the deliverable or opens a request ('For this sweep, crypto is off the table'; 'Map the directors, crypto is off the table'), not after another phrase or before a relative clause. Inside double quotes, or after a label that names someone else's words ('Reuters reports:'; 'Verify this headline:'), they describe. A clause made only of one of them, or of 'exclusions', before a colon covers the list after it ('Not needed: polling methodology, academic research'), and one standing alone after a short label and a colon excludes the label ('Market impact: not needed'; 'News: leave out'); a bare 'no' after a label does not, since it may report a finding ('Sanctions hit: no'). Reviews 18 and 19 added decisions recorded after their object ('dropped from the workplan', 'can come out', 'not this round', 'isn't part of this review', 'goes too' after a removal) and the team's own permission to drop something named first ('the forum sweep you can drop'; 'you can skip', 'you can take out', 'you can leave out', 'you can bin', 'you can kill'); before more words they still need filler, the deliverable or whose decision it is ('dropped permanently at the client's request').",
+    "phrases": [
+      "not needed",
+      "not required",
+      "not necessary",
+      "not wanted",
+      "not relevant",
+      "out of scope",
+      "not in scope",
+      "no longer needed",
+      "no longer required",
+      "unnecessary",
+      "isn't needed",
+      "aren't needed",
+      "isn't required",
+      "aren't required",
+      "isn't necessary",
+      "isnt needed",
+      "arent needed",
+      "isnt required",
+      "isn't relevant",
+      "aren't relevant",
+      "isnt relevant",
+      "arent relevant",
+      "not a priority",
+      "not a focus",
+      "not important",
+      "can be ignored",
+      "can be skipped",
+      "can be dropped",
+      "can be left out",
+      "can be excluded",
+      "can be omitted",
+      "can be disregarded",
+      "is to be avoided",
+      "are to be avoided",
+      "to be avoided",
+      "off the table",
+      "off limits",
+      "excluded",
+      "we don't need",
+      "we dont need",
+      "i don't need",
+      "i dont need",
+      "forget it",
+      "no thx",
+      "no thanks",
+      "won't be necessary",
+      "won't be needed",
+      "won't be required",
+      "will not be necessary",
+      "will not be needed",
+      "will not be required",
+      "wont be necessary",
+      "wont be needed",
+      "wont be required",
+      "don't belong",
+      "doesn't belong",
+      "do not belong",
+      "does not belong",
+      "dont belong",
+      "doesnt belong",
+      "surplus to requirements",
+      "not something we need",
+      "not something we want",
+      "not something we require",
+      "not something the client needs",
+      "not something the client wants",
+      "not something they need",
+      "not something they want",
+      "off your plate",
+      "off our plate",
+      "off the plate",
+      "a no from the client",
+      "a no from the customer",
+      "a no from legal",
+      "a no from compliance",
+      "a no-go",
+      "stays out",
+      "stay out",
+      "remains out",
+      "remain out",
+      "stays excluded",
+      "remains excluded",
+      "can be descoped",
+      "is descoped",
+      "are descoped",
+      "been descoped",
+      "aren't worth chasing",
+      "isn't worth chasing",
+      "not worth chasing",
+      "not worth pursuing",
+      "isn't worth pursuing",
+      "aren't worth pursuing",
+      "outside the remit",
+      "outside our remit",
+      "outside the scope",
+      "beyond the brief",
+      "beyond the scope",
+      "beyond scope",
+      "not part of this engagement",
+      "not part of the engagement",
+      "not part of the scope",
+      "not part of scope",
+      "removed from scope",
+      "removed from the scope",
+      "dropped from scope",
+      "dropped from the scope",
+      "doesn't need covering",
+      "don't need covering",
+      "does not need covering",
+      "do not need covering",
+      "doesnt need covering",
+      "dont need covering",
+      "we don't care about",
+      "we do not care about",
+      "we dont care about",
+      "doesn't matter",
+      "don't matter",
+      "does not matter",
+      "do not matter",
+      "doesnt matter",
+      "dont matter",
+      "expressly excluded",
+      "explicitly excluded",
+      "specifically excluded",
+      "hereby excluded",
+      "should be left out",
+      "must be left out",
+      "should be kept out",
+      "must be kept out",
+      "should be taken out",
+      "should be removed",
+      "must be removed",
+      "should be dropped",
+      "must be dropped",
+      "should be omitted",
+      "must be omitted",
+      "needs to be left out",
+      "need to be left out",
+      "needs to be removed",
+      "need to be removed",
+      "needs to be dropped",
+      "need to be dropped",
+      "should be cut",
+      "must be cut",
+      "has to be left out",
+      "have to be left out",
+      "removed permanently",
+      "permanently removed",
+      "dropped permanently",
+      "permanently dropped",
+      "removed for good",
+      "dropped for good",
+      "cut permanently",
+      "permanently excluded",
+      "excluded permanently",
+      "dropped from the workplan",
+      "removed from the workplan",
+      "dropped from the work plan",
+      "removed from the work plan",
+      "cut from the workplan",
+      "struck from the workplan",
+      "can come out",
+      "you can take out",
+      "you can leave out",
+      "you can drop",
+      "you can skip",
+      "goes too",
+      "goes as well",
+      "isn't part of this review",
+      "is not part of this review",
+      "isn't part of the scope",
+      "aren't part of the scope",
+      "isn't part of this engagement",
+      "isn't part of the review",
+      "aren't part of this review",
+      "not this round",
+      "not for this round",
+      "not this phase",
+      "you can bin",
+      "you can kill",
+      "you can scrap",
+      "you can ditch",
+      "you can lose"
+    ]
+  },
+  "clauseBreaks": [
+    "but",
+    "however",
+    "while",
+    "whereas",
+    "then",
+    "also",
+    "plus"
+  ],
+  "capabilities": [
+    {
+      "id": "INDICATIONS_AND_WARNING",
+      "label": "Indications & Warning (I&W) / Threat Activity / Anomalous Indicators",
+      "mandated": true,
+      "anchor": "warning intelligence",
+      "scopes": [
+        "signals",
+        "discovery"
+      ],
+      "categories": [
+        "REALTIME_MONITORING",
+        "OPEN_WEB_INTEL"
+      ],
+      "terms": [
+        {
+          "term": "indications and warning",
+          "weight": 1.5
+        },
+        {
+          "term": "warning intelligence",
+          "weight": 1.5
+        },
+        {
+          "term": "threat warning",
+          "weight": 1.5
+        },
+        {
+          "term": "strategic warning",
+          "weight": 1.5
+        },
+        {
+          "term": "tactical warning",
+          "weight": 1.5
+        },
+        {
+          "term": "early warning",
+          "weight": 1.5
+        },
+        {
+          "term": "hostile intent",
+          "weight": 1.5
+        },
+        {
+          "term": "indicator",
+          "weight": 1.0
+        },
+        {
+          "term": "mobilization",
+          "weight": 1.0
+        },
+        {
+          "term": "anomaly",
+          "weight": 1.0
+        },
+        {
+          "term": "alert",
+          "weight": 0.6
+        },
+        {
+          "term": "surge",
+          "weight": 0.6
+        }
+      ],
+      "aliases": [
+        {
+          "alias": "i&w",
+          "term": "indications and warning"
+        },
+        {
+          "alias": "warning signs",
+          "term": "indications and warning"
+        },
+        {
+          "alias": "tripwire",
+          "term": "indications and warning"
+        },
+        {
+          "alias": "tripwires",
+          "term": "indications and warning"
+        },
+        {
+          "alias": "escalation",
+          "term": "indications and warning",
+          "weight": 0.6
+        },
+        {
+          "alias": "threat activity",
+          "term": "threat warning"
+        },
+        {
+          "alias": "anomalous activity",
+          "term": "anomaly"
+        },
+        {
+          "alias": "anomalous",
+          "term": "anomaly",
+          "weight": 0.6
+        },
+        {
+          "alias": "unusual activity",
+          "term": "anomaly"
+        },
+        {
+          "alias": "red flags",
+          "term": "indicator"
+        },
+        {
+          "alias": "precursor",
+          "term": "indicator",
+          "weight": 0.6
+        },
+        {
+          "alias": "chatter",
+          "term": "indicator",
+          "weight": 0.6
+        },
+        {
+          "alias": "troop buildup",
+          "term": "mobilization"
+        },
+        {
+          "alias": "force buildup",
+          "term": "mobilization"
+        },
+        {
+          "alias": "military buildup",
+          "term": "mobilization"
+        },
+        {
+          "alias": "first alert",
+          "term": "early warning"
+        },
+        {
+          "alias": "imminent attack",
+          "term": "hostile intent"
+        },
+        {
+          "alias": "attack planning",
+          "term": "hostile intent"
+        }
+      ],
+      "cues": {
+        "REALTIME_MONITORING": [
+          "realtime",
+          "real-time",
+          "real time",
+          "live",
+          "breaking",
+          "latest",
+          "news",
+          "feed",
+          "monitor",
+          "watch",
+          "ongoing",
+          "as it happens",
+          "hourly",
+          "today",
+          "asap"
+        ],
+        "OPEN_WEB_INTEL": [
+          "web",
+          "online",
+          "internet",
+          "forum",
+          "site",
+          "source",
+          "discover",
+          "discovery",
+          "search",
+          "crawl",
+          "social media",
+          "channel",
+          "dark web",
+          "telegram",
+          "scour",
+          "sweep"
+        ]
+      }
+    },
+    {
+      "id": "PATTERN_OF_LIFE",
+      "label": "Pattern of Life (POL) / Operational Routine / Asset Movements",
+      "mandated": true,
+      "anchor": "patterns of life",
+      "scopes": [
+        "map",
+        "temporal"
+      ],
+      "categories": [
+        "GEOPOLITICAL_RISK",
+        "CRIME_PUBLIC_SAFETY"
+      ],
+      "terms": [
+        {
+          "term": "patterns of life",
+          "weight": 1.5
+        },
+        {
+          "term": "pattern analysis",
+          "weight": 1.5
+        },
+        {
+          "term": "activity pattern",
+          "weight": 1.5
+        },
+        {
+          "term": "persistent surveillance",
+          "weight": 1.5
+        },
+        {
+          "term": "surveillance",
+          "weight": 1.0
+        },
+        {
+          "term": "tracking",
+          "weight": 1.0
+        },
+        {
+          "term": "disposition",
+          "weight": 1.0
+        },
+        {
+          "term": "time-sensitive",
+          "weight": 1.0
+        },
+        {
+          "term": "movement",
+          "weight": 0.6
+        },
+        {
+          "term": "routine",
+          "weight": 0.6
+        },
+        {
+          "term": "geospatial",
+          "weight": 0.6
+        }
+      ],
+      "aliases": [
+        {
+          "alias": "pattern of life",
+          "term": "patterns of life"
+        },
+        {
+          "alias": "daily routine",
+          "term": "routine"
+        },
+        {
+          "alias": "operational routine",
+          "term": "routine"
+        },
+        {
+          "alias": "travel patterns",
+          "term": "patterns of life"
+        },
+        {
+          "alias": "movement patterns",
+          "term": "patterns of life"
+        },
+        {
+          "alias": "asset movements",
+          "term": "movement"
+        },
+        {
+          "alias": "vehicle movements",
+          "term": "movement"
+        },
+        {
+          "alias": "vessel movements",
+          "term": "movement"
+        },
+        {
+          "alias": "flight tracks",
+          "term": "tracking"
+        },
+        {
+          "alias": "track the movements",
+          "term": "tracking"
+        },
+        {
+          "alias": "whereabouts",
+          "term": "tracking"
+        },
+        {
+          "alias": "telemetry",
+          "term": "tracking"
+        },
+        {
+          "alias": "ais",
+          "term": "tracking"
+        },
+        {
+          "alias": "ads-b",
+          "term": "tracking"
+        },
+        {
+          "alias": "bed-down locations",
+          "term": "disposition"
+        },
+        {
+          "alias": "bed-down",
+          "term": "disposition"
+        },
+        {
+          "alias": "geolocate",
+          "term": "geospatial"
+        },
+        {
+          "alias": "chronolocate",
+          "term": "time-sensitive"
+        },
+        {
+          "alias": "timeline of activity",
+          "term": "pattern analysis"
+        }
+      ],
+      "cues": {
+        "GEOPOLITICAL_RISK": [
+          "country",
+          "region",
+          "regional",
+          "border",
+          "military",
+          "troop",
+          "government",
+          "state",
+          "geopolitical",
+          "sanction",
+          "conflict",
+          "province",
+          "strait",
+          "base"
+        ],
+        "CRIME_PUBLIC_SAFETY": [
+          "crime",
+          "criminal",
+          "police",
+          "public safety",
+          "public-safety",
+          "telemetry",
+          "flight",
+          "aircraft",
+          "vessel",
+          "ship",
+          "maritime",
+          "ais",
+          "ads-b",
+          "arrest",
+          "cartel",
+          "gang",
+          "smuggling",
+          "trafficking",
+          "port",
+          "emergency"
+        ]
+      }
+    },
+    {
+      "id": "ORDER_OF_BATTLE_NETWORKS",
+      "label": "Order of Battle (OB) / Corporate Layering / Financial Network Exploitation",
+      "mandated": true,
+      "anchor": "order of battle",
+      "scopes": [
+        "attribution",
+        "visual"
+      ],
+      "categories": [
+        "CORPORATE_REGISTRY",
+        "FINANCIAL_MARKETS",
+        "PEOPLE_SOURCING"
+      ],
+      "terms": [
+        {
+          "term": "order of battle",
+          "weight": 1.5
+        },
+        {
+          "term": "target system analysis",
+          "weight": 1.5
+        },
+        {
+          "term": "counter threat finance",
+          "weight": 1.5
+        },
+        {
+          "term": "threat finance",
+          "weight": 1.5
+        },
+        {
+          "term": "threat network",
+          "weight": 1.5
+        },
+        {
+          "term": "network analysis",
+          "weight": 1.5
+        },
+        {
+          "term": "link analysis",
+          "weight": 1.5
+        },
+        {
+          "term": "command structure",
+          "weight": 1.5
+        },
+        {
+          "term": "force structure",
+          "weight": 1.5
+        },
+        {
+          "term": "critical vulnerability",
+          "weight": 1.5
+        },
+        {
+          "term": "key leader",
+          "weight": 1.0
+        },
+        {
+          "term": "infrastructure",
+          "weight": 0.6
+        }
+      ],
+      "aliases": [
+        {
+          "alias": "ob",
+          "term": "order of battle"
+        },
+        {
+          "alias": "ctf",
+          "term": "counter threat finance"
+        },
+        {
+          "alias": "front company",
+          "term": "threat network"
+        },
+        {
+          "alias": "front companies",
+          "term": "threat network"
+        },
+        {
+          "alias": "shell company",
+          "term": "threat finance"
+        },
+        {
+          "alias": "shell companies",
+          "term": "threat finance"
+        },
+        {
+          "alias": "corporate layering",
+          "term": "threat finance"
+        },
+        {
+          "alias": "layered ownership",
+          "term": "threat finance"
+        },
+        {
+          "alias": "financial network",
+          "term": "threat finance"
+        },
+        {
+          "alias": "money laundering",
+          "term": "threat finance"
+        },
+        {
+          "alias": "illicit finance",
+          "term": "threat finance"
+        },
+        {
+          "alias": "funding streams",
+          "term": "threat finance"
+        },
+        {
+          "alias": "sanctions evasion",
+          "term": "counter threat finance"
+        },
+        {
+          "alias": "financial vulnerabilities",
+          "term": "critical vulnerability"
+        },
+        {
+          "alias": "beneficial ownership",
+          "term": "threat network"
+        },
+        {
+          "alias": "beneficial owners",
+          "term": "threat network"
+        },
+        {
+          "alias": "procurement network",
+          "term": "threat network"
+        },
+        {
+          "alias": "network registries",
+          "term": "network analysis"
+        },
+        {
+          "alias": "ownership chain",
+          "term": "command structure"
+        },
+        {
+          "alias": "ownership structure",
+          "term": "command structure"
+        },
+        {
+          "alias": "corporate structure",
+          "term": "command structure"
+        },
+        {
+          "alias": "leadership structure",
+          "term": "command structure"
+        },
+        {
+          "alias": "chain of command",
+          "term": "command structure"
+        },
+        {
+          "alias": "corporate infrastructure",
+          "term": "infrastructure"
+        },
+        {
+          "alias": "corporate records",
+          "term": "threat network"
+        },
+        {
+          "alias": "company registry",
+          "term": "threat network"
+        },
+        {
+          "alias": "sec filings",
+          "term": "threat network"
+        },
+        {
+          "alias": "shareholder filings",
+          "term": "threat network"
+        },
+        {
+          "alias": "subsidiaries",
+          "term": "threat network",
+          "weight": 0.6
+        }
+      ],
+      "cues": {
+        "CORPORATE_REGISTRY": [
+          "company",
+          "corporate",
+          "corporation",
+          "firm",
+          "front company",
+          "shell",
+          "registry",
+          "incorporation",
+          "incorporated",
+          "beneficial owner",
+          "ownership",
+          "subsidiary",
+          "filing",
+          "sec",
+          "business record",
+          "kyb",
+          "director",
+          "llc",
+          "ltd",
+          "shareholder"
+        ],
+        "FINANCIAL_MARKETS": [
+          "financial",
+          "finance",
+          "funding",
+          "money",
+          "transaction",
+          "revenue",
+          "market",
+          "stock",
+          "share price",
+          "equity",
+          "investor",
+          "capital",
+          "asset",
+          "banking",
+          "bank",
+          "bank account",
+          "payment",
+          "sanctions evasion",
+          "crypto",
+          "earnings",
+          "price"
+        ],
+        "PEOPLE_SOURCING": [
+          "personnel",
+          "leadership",
+          "leader",
+          "executive",
+          "exec",
+          "officer",
+          "key leader",
+          "individual",
+          "employee",
+          "staff",
+          "profile",
+          "contact",
+          "associate",
+          "member",
+          "agent",
+          "director",
+          "who runs"
+        ]
+      }
+    },
+    {
+      "id": "INFORMATION_ENVIRONMENT",
+      "label": "Information Environment / Adversarial Narrative / Cognitive Manipulation",
+      "mandated": true,
+      "anchor": "information environment",
+      "scopes": [
+        "polarization",
+        "bias"
+      ],
+      "categories": [
+        "INFORMATION_INTEGRITY",
+        "POLICY_RESEARCH"
+      ],
+      "terms": [
+        {
+          "term": "information environment",
+          "weight": 1.5
+        },
+        {
+          "term": "cognitive dimension",
+          "weight": 1.5
+        },
+        {
+          "term": "informational dimension",
+          "weight": 1.5
+        },
+        {
+          "term": "information operations",
+          "weight": 1.5
+        },
+        {
+          "term": "military deception",
+          "weight": 1.5
+        },
+        {
+          "term": "military information support operations",
+          "weight": 1.5
+        },
+        {
+          "term": "propaganda",
+          "weight": 1.5
+        },
+        {
+          "term": "narrative",
+          "weight": 1.0
+        },
+        {
+          "term": "target audience",
+          "weight": 1.0
+        },
+        {
+          "term": "credibility",
+          "weight": 1.0
+        },
+        {
+          "term": "manipulation",
+          "weight": 1.0
+        },
+        {
+          "term": "operations security",
+          "weight": 1.0
+        },
+        {
+          "term": "influence",
+          "weight": 0.6
+        },
+        {
+          "term": "perception",
+          "weight": 0.6
+        },
+        {
+          "term": "messaging",
+          "weight": 0.6
+        }
+      ],
+      "aliases": [
+        {
+          "alias": "disinformation",
+          "term": "propaganda"
+        },
+        {
+          "alias": "disinfo",
+          "term": "propaganda"
+        },
+        {
+          "alias": "misinformation",
+          "term": "propaganda"
+        },
+        {
+          "alias": "misinfo",
+          "term": "propaganda"
+        },
+        {
+          "alias": "adversarial narrative",
+          "term": "narrative"
+        },
+        {
+          "alias": "adversary narrative",
+          "term": "narrative"
+        },
+        {
+          "alias": "cognitive manipulation",
+          "term": "cognitive dimension"
+        },
+        {
+          "alias": "influence campaign",
+          "term": "information operations"
+        },
+        {
+          "alias": "influence operation",
+          "term": "information operations"
+        },
+        {
+          "alias": "psyop",
+          "term": "military information support operations"
+        },
+        {
+          "alias": "psychological operations",
+          "term": "military information support operations"
+        },
+        {
+          "alias": "bot network",
+          "term": "information operations"
+        },
+        {
+          "alias": "inauthentic",
+          "term": "military deception"
+        },
+        {
+          "alias": "deepfake",
+          "term": "military deception"
+        },
+        {
+          "alias": "polarization",
+          "term": "cognitive dimension"
+        },
+        {
+          "alias": "echo chamber",
+          "term": "cognitive dimension"
+        },
+        {
+          "alias": "fact-check",
+          "term": "credibility"
+        },
+        {
+          "alias": "fact check",
+          "term": "credibility"
+        }
+      ],
+      "cues": {
+        "INFORMATION_INTEGRITY": [
+          "narrative",
+          "propaganda",
+          "disinformation",
+          "disinfo",
+          "misinformation",
+          "deception",
+          "manipulation",
+          "fact",
+          "verify",
+          "verification",
+          "credibility",
+          "authentic",
+          "bot",
+          "inauthentic",
+          "deepfake",
+          "claim",
+          "hoax",
+          "rumor",
+          "outlet"
+        ],
+        "POLICY_RESEARCH": [
+          "policy",
+          "legislation",
+          "law",
+          "regulation",
+          "regulatory",
+          "bill",
+          "congress",
+          "academic",
+          "research",
+          "study",
+          "journal",
+          "think tank",
+          "think-tank",
+          "doctrine",
+          "white paper"
+        ]
+      }
+    },
+    {
+      "id": "DOCUMENT_AND_MEDIA_EXPLOITATION",
+      "label": "Document and Media Exploitation (DOMEX) / Imagery and Recorded Media",
+      "mandated": false,
+      "anchor": "document and media exploitation",
+      "scopes": [],
+      "categories": [
+        "MEDIA_EXTRACTION"
+      ],
+      "terms": [
+        {
+          "term": "document and media exploitation",
+          "weight": 1.5
+        },
+        {
+          "term": "domex",
+          "weight": 1.5
+        },
+        {
+          "term": "full-motion video",
+          "weight": 1.5
+        },
+        {
+          "term": "imagery",
+          "weight": 1.0
+        },
+        {
+          "term": "exploitation",
+          "weight": 0.6
+        },
+        {
+          "term": "captured",
+          "weight": 0.6
+        }
+      ],
+      "aliases": [
+        {
+          "alias": "exploit the captured",
+          "term": "document and media exploitation"
+        },
+        {
+          "alias": "extract assets",
+          "term": "document and media exploitation"
+        },
+        {
+          "alias": "brand assets",
+          "term": "document and media exploitation"
+        },
+        {
+          "alias": "extract the code",
+          "term": "document and media exploitation"
+        },
+        {
+          "alias": "design tokens",
+          "term": "document and media exploitation"
+        },
+        {
+          "alias": "screenshot",
+          "term": "imagery",
+          "weight": 0.6
+        },
+        {
+          "alias": "photo",
+          "term": "imagery",
+          "weight": 0.6
+        },
+        {
+          "alias": "image",
+          "term": "imagery",
+          "weight": 0.6
+        },
+        {
+          "alias": "video",
+          "term": "full-motion video",
+          "weight": 0.6
+        },
+        {
+          "alias": "footage",
+          "term": "full-motion video",
+          "weight": 0.6
+        },
+        {
+          "alias": "transcribe",
+          "term": "document and media exploitation"
+        }
+      ],
+      "cues": {}
+    },
+    {
+      "id": "OPEN_SOURCE_COLLECTION",
+      "label": "Open-Source Intelligence (OSINT) / Publicly Available Information Collection",
+      "mandated": false,
+      "anchor": "open-source intelligence",
+      "scopes": [],
+      "categories": [
+        "OPEN_WEB_INTEL"
+      ],
+      "terms": [
+        {
+          "term": "open-source intelligence",
+          "weight": 1.5
+        },
+        {
+          "term": "osint",
+          "weight": 1.5
+        },
+        {
+          "term": "publicly available information",
+          "weight": 1.5
+        },
+        {
+          "term": "commercially available information",
+          "weight": 1.5
+        },
+        {
+          "term": "social media",
+          "weight": 1.0
+        },
+        {
+          "term": "internet",
+          "weight": 0.6
+        },
+        {
+          "term": "online",
+          "weight": 0.6
+        },
+        {
+          "term": "tradecraft",
+          "weight": 0.6
+        }
+      ],
+      "aliases": [
+        {
+          "alias": "open source",
+          "term": "open-source intelligence"
+        },
+        {
+          "alias": "pai",
+          "term": "publicly available information"
+        },
+        {
+          "alias": "cai",
+          "term": "commercially available information"
+        },
+        {
+          "alias": "search the web",
+          "term": "publicly available information"
+        },
+        {
+          "alias": "web search",
+          "term": "publicly available information"
+        },
+        {
+          "alias": "websites",
+          "term": "publicly available information",
+          "weight": 0.6
+        },
+        {
+          "alias": "crawl",
+          "term": "publicly available information",
+          "weight": 0.6
+        },
+        {
+          "alias": "scour",
+          "term": "publicly available information",
+          "weight": 0.6
+        },
+        {
+          "alias": "forums",
+          "term": "social media"
+        },
+        {
+          "alias": "telegram",
+          "term": "social media"
+        },
+        {
+          "alias": "twitter",
+          "term": "social media"
+        },
+        {
+          "alias": "tiktok",
+          "term": "social media"
+        },
+        {
+          "alias": "reddit",
+          "term": "social media"
+        },
+        {
+          "alias": "youtube",
+          "term": "social media"
+        },
+        {
+          "alias": "dark web",
+          "term": "internet"
+        }
+      ],
+      "cues": {}
+    },
+    {
+      "id": "BASIC_INTELLIGENCE_REFERENCE",
+      "label": "Basic Intelligence / Reference Holdings",
+      "mandated": false,
+      "anchor": "basic intelligence",
+      "scopes": [],
+      "categories": [
+        "BOOKS_WIKI"
+      ],
+      "terms": [
+        {
+          "term": "basic intelligence",
+          "weight": 1.5
+        },
+        {
+          "term": "reference material",
+          "weight": 1.5
+        },
+        {
+          "term": "library",
+          "weight": 1.0
+        },
+        {
+          "term": "archival",
+          "weight": 1.0
+        },
+        {
+          "term": "publication",
+          "weight": 0.6
+        },
+        {
+          "term": "database",
+          "weight": 0.6
+        }
+      ],
+      "aliases": [
+        {
+          "alias": "book",
+          "term": "publication",
+          "weight": 0.6
+        },
+        {
+          "alias": "isbn",
+          "term": "publication"
+        },
+        {
+          "alias": "edition",
+          "term": "publication",
+          "weight": 0.6
+        },
+        {
+          "alias": "memoir",
+          "term": "publication",
+          "weight": 0.6
+        },
+        {
+          "alias": "bibliography",
+          "term": "reference material"
+        },
+        {
+          "alias": "wiki",
+          "term": "reference material"
+        },
+        {
+          "alias": "knowledge base",
+          "term": "database"
+        },
+        {
+          "alias": "standard operating procedure",
+          "term": "reference material"
+        },
+        {
+          "alias": "sop",
+          "term": "reference material"
+        },
+        {
+          "alias": "archive",
+          "term": "archival"
+        }
+      ],
+      "cues": {}
+    },
+    {
+      "id": "FORCE_PROTECTION_PUBLIC_SAFETY",
+      "label": "Force Protection / Criminal Threats / Public Safety",
+      "mandated": false,
+      "anchor": "force protection",
+      "scopes": [],
+      "categories": [
+        "CRIME_PUBLIC_SAFETY"
+      ],
+      "terms": [
+        {
+          "term": "force protection",
+          "weight": 1.5
+        },
+        {
+          "term": "antiterrorism",
+          "weight": 1.5
+        },
+        {
+          "term": "law enforcement",
+          "weight": 1.5
+        },
+        {
+          "term": "public safety",
+          "weight": 1.5
+        },
+        {
+          "term": "criminal",
+          "weight": 1.0
+        }
+      ],
+      "aliases": [
+        {
+          "alias": "public-safety telemetry",
+          "term": "public safety"
+        },
+        {
+          "alias": "crime",
+          "term": "criminal"
+        },
+        {
+          "alias": "burglary",
+          "term": "criminal"
+        },
+        {
+          "alias": "assault",
+          "term": "criminal",
+          "weight": 0.6
+        },
+        {
+          "alias": "cartel",
+          "term": "criminal"
+        },
+        {
+          "alias": "gang",
+          "term": "criminal"
+        },
+        {
+          "alias": "police reports",
+          "term": "law enforcement"
+        },
+        {
+          "alias": "crime stats",
+          "term": "law enforcement"
+        },
+        {
+          "alias": "arrests",
+          "term": "law enforcement"
+        }
+      ],
+      "cues": {}
+    },
+    {
+      "id": "IDENTITY_INTELLIGENCE",
+      "label": "Identity Intelligence / Biographic Profiling",
+      "mandated": false,
+      "anchor": "identity intelligence",
+      "scopes": [],
+      "categories": [
+        "PEOPLE_SOURCING"
+      ],
+      "terms": [
+        {
+          "term": "identity intelligence",
+          "weight": 1.5
+        },
+        {
+          "term": "biographic",
+          "weight": 1.5
+        },
+        {
+          "term": "biometric",
+          "weight": 1.0
+        }
+      ],
+      "aliases": [
+        {
+          "alias": "background check",
+          "term": "biographic"
+        },
+        {
+          "alias": "profile",
+          "term": "biographic",
+          "weight": 0.6
+        },
+        {
+          "alias": "linkedin",
+          "term": "biographic"
+        },
+        {
+          "alias": "contact details",
+          "term": "biographic"
+        },
+        {
+          "alias": "email address",
+          "term": "biographic"
+        },
+        {
+          "alias": "execs",
+          "term": "biographic"
+        },
+        {
+          "alias": "executives",
+          "term": "biographic",
+          "weight": 0.6
+        },
+        {
+          "alias": "who runs",
+          "term": "biographic"
+        }
+      ],
+      "cues": {}
+    },
+    {
+      "id": "OPERATIONAL_ENVIRONMENT",
+      "label": "Operational Environment (PMESII) / Political, Economic and Policy Factors",
+      "mandated": false,
+      "anchor": "pmesii",
+      "scopes": [],
+      "categories": [
+        "GEOPOLITICAL_RISK",
+        "FINANCIAL_MARKETS",
+        "POLICY_RESEARCH"
+      ],
+      "terms": [
+        {
+          "term": "pmesii",
+          "weight": 1.5
+        },
+        {
+          "term": "sanctions",
+          "weight": 1.0
+        },
+        {
+          "term": "stability",
+          "weight": 0.6
+        },
+        {
+          "term": "political",
+          "weight": 0.6
+        },
+        {
+          "term": "economic",
+          "weight": 0.6
+        },
+        {
+          "term": "policy",
+          "weight": 0.6
+        },
+        {
+          "term": "regulation",
+          "weight": 0.6
+        }
+      ],
+      "aliases": [
+        {
+          "alias": "geopolitical",
+          "term": "political"
+        },
+        {
+          "alias": "country risk",
+          "term": "stability"
+        },
+        {
+          "alias": "coup",
+          "term": "stability",
+          "weight": 0.6
+        },
+        {
+          "alias": "unrest",
+          "term": "stability",
+          "weight": 0.6
+        },
+        {
+          "alias": "election",
+          "term": "political",
+          "weight": 0.6
+        },
+        {
+          "alias": "legislation",
+          "term": "policy"
+        },
+        {
+          "alias": "think tank",
+          "term": "policy"
+        },
+        {
+          "alias": "think-tank",
+          "term": "policy"
+        },
+        {
+          "alias": "export control",
+          "term": "sanctions"
+        },
+        {
+          "alias": "census",
+          "term": "economic"
+        },
+        {
+          "alias": "federal register",
+          "term": "regulation"
+        }
+      ],
+      "cues": {
+        "GEOPOLITICAL_RISK": [
+          "political",
+          "country",
+          "government",
+          "sanction",
+          "stability",
+          "regime",
+          "military",
+          "border",
+          "census",
+          "federal",
+          "coup",
+          "unrest",
+          "election",
+          "outlook"
+        ],
+        "FINANCIAL_MARKETS": [
+          "economic",
+          "economy",
+          "market",
+          "trade",
+          "currency",
+          "inflation",
+          "gdp",
+          "commodity"
+        ],
+        "POLICY_RESEARCH": [
+          "policy",
+          "legislation",
+          "law",
+          "regulation",
+          "rule",
+          "bill",
+          "think tank",
+          "think-tank",
+          "research",
+          "white paper",
+          "congress"
+        ]
+      }
+    },
+    {
+      "id": "TECHNICAL_BASELINE",
+      "label": "Technical Analysis / WEG Baseline",
+      "mandated": false,
+      "anchor": "basic intelligence",
+      "scopes": [],
+      "categories": [
+        "REFERENCE_HOLDINGS"
+      ],
+      "terms": [
+        {
+          "term": "basic intelligence",
+          "weight": 1.5
+        }
+      ],
+      "aliases": [
+        {
+          "alias": "technical analyst",
+          "term": "basic intelligence"
+        },
+        {
+          "alias": "armor variants",
+          "term": "basic intelligence"
+        },
+        {
+          "alias": "military matrix",
+          "term": "basic intelligence"
+        }
+      ],
+      "cues": {}
+    }
+  ],
+  "collectionFocus": {
+    "News": [
+      "REALTIME_MONITORING"
+    ],
+    "Social Media": [
+      "OPEN_WEB_INTEL"
+    ],
+    "Government": [
+      "GEOPOLITICAL_RISK",
+      "POLICY_RESEARCH"
+    ],
+    "Corporate": [
+      "CORPORATE_REGISTRY"
+    ],
+    "Academic": [
+      "POLICY_RESEARCH",
+      "BOOKS_WIKI"
+    ],
+    "Dark Web": [
+      "OPEN_WEB_INTEL"
+    ],
+    "Documents": [
+      "MEDIA_EXTRACTION"
+    ],
+    "Images": [
+      "MEDIA_EXTRACTION"
+    ]
+  },
+  "hybrid": {
+    "note": "Layer 2: Final = vector·V + lexicon·L + ui·U per category. V rescales the prompt's best cosine to the category's texts between vectorFloor and vectorCeiling. A text part (vector·V + lexicon·L) of at least 'infer' infers the category; one found only by similarity must also reach 'relative' times the strongest text category. Floor, ceiling and margin are calibrated on the tuning benchmark only.",
+    "weights": {
+      "vector": 0.5,
+      "lexicon": 0.3,
+      "ui": 0.2
+    },
+    "infer": 0.15,
+    "vectorFloor": 0,
+    "vectorCeiling": 0.8,
+    "relative": 1
+  },
+  "semantic": {
+    "note": "Layer 2 with the local all-MiniLM-L6-v2 model: V rescales the best cosine between an intake clause and a category's anchors between vectorFloor and vectorCeiling, and a category found only by similarity must reach 'relative' times the strongest text category. Calibrated on the tuning benchmark only.",
+    "vectorFloor": 0.15,
+    "vectorCeiling": 0.8,
+    "relative": 1
+  },
+  "candidates": {
+    "count": 2,
+    "minimumText": 0.05,
+    "note": "The planner also binds the next categories by Layer 2 text evidence, so a mission whose request GRIDLOCK reads only partly still reaches the tools it needs. On the routing benchmarks this raises the share of intakes whose expected category is bound from about 50% to about 71% (tuning and validation alike), at about 3.6 of 11 categories per mission."
+  },
+  "coverage": {
+    "capability": "OPEN_SOURCE_COLLECTION",
+    "note": "When a resolved category has no connected server, the planner also binds this capability's categories so collection can still reach publicly available information. Doctrine treats open-source collection as the discipline that serves every other requirement (DoD OSINT Strategy 2024; JP 2-0)."
+  }
+}

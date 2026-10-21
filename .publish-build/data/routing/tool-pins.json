@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "note": "Curated corrections to the automatic tool profiles, for providers whose own words mislead the profiler. Only the tool profiler reads this file; the lexicon and the formula never do, so pins cannot change which capabilities a mission needs. 'primary' sets what the provider mainly serves when its description names only part of it; 'only' limits a provider's tools to the listed capabilities (BookStack calls its wiki sections books); 'exclude' removes capabilities from them.",
+  "providers": {
+    "anytospeech-mcp": {
+      "primary": [
+        "media.speech",
+        "media.transcription"
+      ]
+    },
+    "bookstack-mcp": {
+      "only": [
+        "wiki.internal"
+      ]
+    },
+    "equibles-mcp": {
+      "primary": [
+        "fin.fundamentals",
+        "fin.quotes",
+        "fin.macro",
+        "corp.filings"
+      ]
+    },
+    "notte-mcp": {
+      "primary": [
+        "web.browser_session",
+        "web.proxy_read"
+      ]
+    },
+    "pixeldrive-mcp": {
+      "primary": [
+        "media.render",
+        "media.social_content"
+      ],
+      "only": [
+        "media.render",
+        "media.social_content"
+      ]
+    }
+  }
+}

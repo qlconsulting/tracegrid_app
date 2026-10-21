@@ -1,0 +1,23 @@
+{
+  "checkedAt": "2026-10-15T04:42:24.401461+00:00",
+  "workflowId": "wflZ6U4OsP8Gk7vFdHx",
+  "workflowName": "TraceGrid Rival Ads \u2014 upgraded account template",
+  "actionId": "cmv91px1i15nat40bzdzy4h50",
+  "active": false,
+  "draft": true,
+  "lastRun": "never_run",
+  "credentialGrants": 0,
+  "scriptEnabledByDefault": false,
+  "defaultMode": "validate",
+  "requestedMonitors": 150,
+  "sourceTableId": "tblXRKE2RtsTUgqyALK",
+  "copiedBaselineRows": 77,
+  "liveExecutionPerformed": false,
+  "scriptSaveAcknowledged": true,
+  "nativeSourceReadback": "CLI returned a stored-script reference; generated platform files were not opened.",
+  "offlineTests": {
+    "passed": 15,
+    "failed": 0
+  },
+  "downloadScriptSha256": "38e36e2eee37c906911cc3085404b45f9f90689fc3bbdc44308aec22cb380bdc"
+}

@@ -1,0 +1,23 @@
+{
+  "reason": "Owner requested the TraceGrid dark live-document background and a transparent engraved signature above the header date and divider on 2026-10-02. Document content, controls, and export layout remain intact.",
+  "files": {
+    "components/writing-report.tsx": [
+      {
+        "before": "    <header className={cn(\"relative overflow-hidden rounded-[14px] border border-[var(--writing-primary)] bg-[linear-gradient(135deg,var(--writing-header-dark),var(--writing-primary))] px-[22px] py-7 text-[var(--writing-header-ink)] shadow-[0_8px_24px_rgba(8,27,51,.12)] min-[701px]:px-11 min-[701px]:pb-[34px] min-[701px]:pt-[38px] [&_h1]:!text-[var(--writing-header-ink)] [&_p]:!text-[var(--writing-header-ink)] [&>div]:!text-[var(--writing-header-ink)]\", appearance.logoDataUrl && \"!pt-28 min-[701px]:!pl-[168px] min-[701px]:!pt-[38px]\")}>\n",
+        "after": "    <header className={cn(\"relative overflow-hidden rounded-[14px] border border-[var(--writing-primary)] bg-[linear-gradient(135deg,color-mix(in_srgb,var(--writing-primary)_22%,#12121a),#0b0b10)] px-[22px] py-7 text-[#F5F3FF] shadow-[0_8px_24px_rgba(8,27,51,.12)] min-[701px]:px-11 min-[701px]:pb-[34px] min-[701px]:pt-[38px] [&_h1]:!text-[#F5F3FF] [&_p]:!text-[#F5F3FF] [&>div]:!text-[#F5F3FF]\", appearance.logoDataUrl && \"!pt-28 min-[701px]:!pl-[168px] min-[701px]:!pt-[38px]\")}>\n"
+      },
+      {
+        "before": "      <div className=\"mb-3 text-[11px] font-bold uppercase text-[#BED7F1]\">{report.eyebrow?.trim() || \"TraceGrid | Intelligence Information Report\"}</div>\n",
+        "after": "      <div data-writing-header-content className=\"relative min-h-16 pr-[76px] min-[701px]:min-h-24 min-[701px]:pr-[120px]\">\n      <Image data-tracegrid-document-signature src=\"/tracegrid-logo-transparent.svg\" alt=\"TraceGrid document signature\" width={96} height={96} unoptimized className=\"pointer-events-none absolute bottom-0 right-0 size-14 select-none object-contain opacity-40 saturate-50 drop-shadow-[0_1px_1px_rgba(0,0,0,0.7)] min-[701px]:size-24\" />\n      <div className=\"mb-3 text-[11px] font-bold uppercase text-[#BED7F1]\">{report.eyebrow?.trim() || \"TraceGrid | Intelligence Information Report\"}</div>\n"
+      },
+      {
+        "before": "      <div className=\"mt-[22px] flex flex-col gap-1 border-t border-[rgba(190,215,241,.28)] pt-3.5 text-[11px] text-[#BED0E2] min-[701px]:flex-row min-[701px]:justify-between min-[701px]:gap-[18px]\"><span>{report.audience?.trim() || \"Private executive workspace\"}</span><span>{displayDate}</span></div>\n",
+        "after": "      </div>\n      <div data-writing-header-meta className=\"mt-[22px] flex flex-col gap-1 border-t border-[rgba(190,215,241,.28)] pt-3.5 text-[11px] text-[#BED0E2] min-[701px]:flex-row min-[701px]:justify-between min-[701px]:gap-[18px]\"><span>{report.audience?.trim() || \"Private executive workspace\"}</span><span data-writing-header-date className=\"self-end min-[701px]:self-auto\">{displayDate}</span></div>\n"
+      },
+      {
+        "before": "        {showPreview && <main data-governed-report-preview className=\"min-h-0 overflow-y-auto bg-[#E9EEF3] px-3 py-5 min-[701px]:px-[clamp(18px,4vw,58px)] min-[701px]:py-[30px]\">\n          <div className=\"governed-report-preview-label mb-3 flex items-center justify-between text-[10px] font-bold uppercase text-[#6B7988]\"><span>Print preview</span><span>{preview.content.trim() ? \"Ready\" : \"Empty draft\"}</span></div>\n",
+        "after": "        {showPreview && <main data-governed-report-preview className=\"min-h-0 overflow-y-auto bg-[#07070b] bg-[radial-gradient(ellipse_at_top_left,rgba(94,45,180,0.17),transparent_58%),linear-gradient(150deg,#12121a,#0b0b10)] px-3 py-5 min-[701px]:px-[clamp(18px,4vw,58px)] min-[701px]:py-[30px]\">\n          <div className=\"governed-report-preview-label mb-3 flex items-center justify-between text-[10px] font-bold uppercase text-[#AAA6B5]\"><span>Print preview</span><span>{preview.content.trim() ? \"Ready\" : \"Empty draft\"}</span></div>\n"
+      }
+    ]
+  }
+}

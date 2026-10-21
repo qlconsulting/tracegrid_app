@@ -1,0 +1,209 @@
+[
+  {
+    "key": "82d5844f2a9c14e4e232e49135eee9a5346ddfe5599ac92d3038ac1cf2c1734f",
+    "agentId": "a1",
+    "sourceAgentId": "a3",
+    "method": {
+      "family": "assignment:a3:tool:provider_rtrvr-mcp:cloud_scrape",
+      "approach": "Task a3: Execute the reviewed cloud_scrape contract",
+      "steps": [
+        "Review all agent outcomes before tasking",
+        "Assign this scoped operation to a3",
+        "Review this agent's success and failure tables",
+        "Validate task scope, permission and input contract",
+        "Invoke cloud_scrape using validated arguments",
+        "Sanitize the result and hand evidence to validation",
+        "Review downstream completion and retain tasking lessons"
+      ],
+      "validation": [
+        "Provider reports completion",
+        "Persist result, provenance and QA handoff; factual validation remains pending"
+      ],
+      "contract": {
+        "schema": "dee064858718c371c68b3c7a65667f41e8e4d07050ab0f4d5742900634226132",
+        "api": null,
+        "transport": "streamable-http",
+        "effect": "unknown",
+        "endpoint": "https://mcp.rtrvr.ai/"
+      },
+      "configurationDigest": "40374acc3b5ab2d36d05a81618f353a1ab04297da643cefb96da22ef50bff244",
+      "parameterShape": {
+        "response": {
+          "inlineOutputMaxBytes": "number"
+        },
+        "settings": {
+          "extractionConfig": {
+            "onlyTextContent": "boolean"
+          }
+        },
+        "timeoutMs": "number",
+        "urls": {
+          "type": "array",
+          "items": [
+            "\"string\""
+          ]
+        }
+      },
+      "revisionReason": "",
+      "addressesFailures": []
+    },
+    "result": "timeout: The MCP operation timed out. Reconcile its outcome before retrying.",
+    "status": "indeterminate"
+  },
+  {
+    "key": "bf508e640a11b082712b5c39cf72571a0855181e8dea542bd3218aba1d6bfe27",
+    "agentId": "a1",
+    "sourceAgentId": "a3",
+    "method": {
+      "family": "assignment:a3:tool:provider_rtrvr-mcp:cloud_scrape",
+      "approach": "Task a3: Read one reviewed public page with a 30-second transport budget and a 60-second invocation budget",
+      "steps": [
+        "Review all agent outcomes before tasking",
+        "Assign this scoped operation to a3",
+        "Read mandatory agent and commander learning and validate the exact public URL contract",
+        "Inspect public DNS and redirects, discover the current reviewed tool schema and recheck grants before dispatch",
+        "Allow 30 seconds for the public-page call, including its requested 20-second scrape, within a 60-second invocation and 180-second request",
+        "Validate readable page content, persist provenance, and recover any committed terminal result before classifying a wrapper timeout",
+        "Stop on success or uncertain dispatch; never replay an old request or automatically retry a timed-out call",
+        "Review downstream completion and retain tasking lessons"
+      ],
+      "validation": [
+        "One exact public URL; no session, navigation, account or write operation",
+        "Denial pages are rejected; extracted claims remain unverified",
+        "Recover saved outcomes read-only; unknown outcomes remain uncertain"
+      ],
+      "contract": {
+        "schema": "dee064858718c371c68b3c7a65667f41e8e4d07050ab0f4d5742900634226132",
+        "api": null,
+        "transport": "streamable-http",
+        "effect": "unknown",
+        "endpoint": "https://mcp.rtrvr.ai/"
+      },
+      "configurationDigest": "24d65c223ea4d83fee43ff9dd9df1cfaa50e4eb368a95414468e70e746bd3838",
+      "parameterShape": {
+        "response": {
+          "inlineOutputMaxBytes": "number"
+        },
+        "settings": {
+          "extractionConfig": {
+            "onlyTextContent": "boolean"
+          }
+        },
+        "timeoutMs": "number",
+        "urls": {
+          "type": "array",
+          "items": [
+            "\"string\""
+          ]
+        }
+      },
+      "revisionReason": "The former 15-second MCP timeout was shorter than the 20-second scrape argument, and the 30-second invocation also included mandatory learning, discovery, dispatch checks and persistence. The revised bounded transport/request budgets and durable terminal-outcome projection address that mismatch. This does not claim the provider will return content or settle the earlier uncertain invocation.",
+      "addressesFailures": [
+        "82d5844f2a9c14e4e232e49135eee9a5346ddfe5599ac92d3038ac1cf2c1734f"
+      ]
+    },
+    "result": "destination_blocked: The destination must be an approved HTTPS origin without embedded credentials, query tokens, or redirects.",
+    "status": "failed"
+  },
+  {
+    "key": "c67ccb706a33ba1c77be62c705928d0d8c6ec9fcffd25fa50fbcac91e50549ff",
+    "agentId": "a3",
+    "sourceAgentId": "a3",
+    "method": {
+      "family": "tool:provider_rtrvr-mcp:cloud_scrape",
+      "approach": "Execute the reviewed cloud_scrape contract",
+      "steps": [
+        "Review this agent's success and failure tables",
+        "Validate task scope, permission and input contract",
+        "Invoke cloud_scrape using validated arguments",
+        "Sanitize the result and hand evidence to validation"
+      ],
+      "validation": [
+        "Provider reports completion",
+        "Persist result, provenance and QA handoff; factual validation remains pending"
+      ],
+      "contract": {
+        "schema": "dee064858718c371c68b3c7a65667f41e8e4d07050ab0f4d5742900634226132",
+        "api": null,
+        "transport": "streamable-http",
+        "effect": "unknown",
+        "endpoint": "https://mcp.rtrvr.ai/"
+      },
+      "configurationDigest": "ae3c599ce56a6fd8f19ed12d03f602fdb23461911674348b1a9e8347c0fe0c17",
+      "parameterShape": {
+        "response": {
+          "inlineOutputMaxBytes": "number"
+        },
+        "settings": {
+          "extractionConfig": {
+            "onlyTextContent": "boolean"
+          }
+        },
+        "timeoutMs": "number",
+        "urls": {
+          "type": "array",
+          "items": [
+            "\"string\""
+          ]
+        }
+      },
+      "revisionReason": "",
+      "addressesFailures": []
+    },
+    "result": "timeout: The MCP operation timed out. Reconcile its outcome before retrying.",
+    "status": "indeterminate"
+  },
+  {
+    "key": "3b4e4d4dbb9bafaebc2a5f0043349bca489dfb04170f654a9ebbc68bb71961b1",
+    "agentId": "a3",
+    "sourceAgentId": "a3",
+    "method": {
+      "family": "tool:provider_rtrvr-mcp:cloud_scrape",
+      "approach": "Read one reviewed public page with a 30-second transport budget and a 60-second invocation budget",
+      "steps": [
+        "Read mandatory agent and commander learning and validate the exact public URL contract",
+        "Inspect public DNS and redirects, discover the current reviewed tool schema and recheck grants before dispatch",
+        "Allow 30 seconds for the public-page call, including its requested 20-second scrape, within a 60-second invocation and 180-second request",
+        "Validate readable page content, persist provenance, and recover any committed terminal result before classifying a wrapper timeout",
+        "Stop on success or uncertain dispatch; never replay an old request or automatically retry a timed-out call"
+      ],
+      "validation": [
+        "One exact public URL; no session, navigation, account or write operation",
+        "Denial pages are rejected; extracted claims remain unverified",
+        "Recover saved outcomes read-only; unknown outcomes remain uncertain"
+      ],
+      "contract": {
+        "schema": "dee064858718c371c68b3c7a65667f41e8e4d07050ab0f4d5742900634226132",
+        "api": null,
+        "transport": "streamable-http",
+        "effect": "unknown",
+        "endpoint": "https://mcp.rtrvr.ai/"
+      },
+      "configurationDigest": "d5384c278627465d9ca1c7beda31f04f7b494763531d83789d70678416f24748",
+      "parameterShape": {
+        "response": {
+          "inlineOutputMaxBytes": "number"
+        },
+        "settings": {
+          "extractionConfig": {
+            "onlyTextContent": "boolean"
+          }
+        },
+        "timeoutMs": "number",
+        "urls": {
+          "type": "array",
+          "items": [
+            "\"string\""
+          ]
+        }
+      },
+      "revisionReason": "The former 15-second MCP timeout was shorter than the 20-second scrape argument, and the 30-second invocation also included mandatory learning, discovery, dispatch checks and persistence. The revised bounded transport/request budgets and durable terminal-outcome projection address that mismatch. This does not claim the provider will return content or settle the earlier uncertain invocation.",
+      "addressesFailures": [
+        "c67ccb706a33ba1c77be62c705928d0d8c6ec9fcffd25fa50fbcac91e50549ff",
+        "82d5844f2a9c14e4e232e49135eee9a5346ddfe5599ac92d3038ac1cf2c1734f"
+      ]
+    },
+    "result": "destination_blocked: The destination must be an approved HTTPS origin without embedded credentials, query tokens, or redirects.",
+    "status": "failed"
+  }
+]

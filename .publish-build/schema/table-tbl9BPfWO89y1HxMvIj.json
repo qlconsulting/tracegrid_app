@@ -1,0 +1,159 @@
+{
+  "id": "tbl9BPfWO89y1HxMvIj",
+  "name": "Collected Source Material",
+  "description": null,
+  "dbTableName": "\"bsefETWqluitbiLBUXL\".\"tbl9BPfWO89y1HxMvIj\"",
+  "fields": [
+    {
+      "id": "fldLRSYfza9OzMSSdmf",
+      "name": "Source Key",
+      "dbFieldName": "Source_Key",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld223pB7WxvCxevgWq",
+      "name": "Country",
+      "dbFieldName": "Country",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldho2BrEwRA239OWOP",
+      "name": "Region",
+      "dbFieldName": "Region",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld0qNbBwhnwOX7dtcj",
+      "name": "Follow.it URL",
+      "dbFieldName": "Follow_it_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldueapP3cBMG2GJU7w",
+      "name": "Article URL",
+      "dbFieldName": "Article_URL",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldqp8J2MsxAtmXN88x",
+      "name": "Observed At",
+      "dbFieldName": "Observed_At",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "HH:mm",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldvEkOKoQsZkxiVyHn",
+      "name": "Title",
+      "dbFieldName": "Title",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fldDN6YO2l0O2fi5kU4",
+      "name": "Text",
+      "dbFieldName": "Text",
+      "type": "longText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld7lawELfUV5ha2w40",
+      "name": "Ingested At",
+      "dbFieldName": "Ingested_At",
+      "type": "date",
+      "description": null,
+      "options": {
+        "formatting": {
+          "date": "YYYY-MM-DD",
+          "time": "HH:mm",
+          "timeZone": "America/Los_Angeles"
+        }
+      },
+      "cellValueType": "dateTime",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "flduuNR7ZoxcTnJmsZU",
+      "name": "Collector Run ID",
+      "dbFieldName": "Collector_Run_ID",
+      "type": "singleLineText",
+      "description": null,
+      "options": {},
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    },
+    {
+      "id": "fld6zKJQjGGQk2oXzBq",
+      "name": "Command",
+      "dbFieldName": "Command",
+      "type": "singleSelect",
+      "description": null,
+      "options": [
+        "USNORTHCOM",
+        "USSOUTHCOM",
+        "USEUCOM",
+        "USAFRICOM",
+        "USCENTCOM",
+        "USINDOPACOM"
+      ],
+      "cellValueType": "string",
+      "isLookup": null,
+      "isComputed": null,
+      "isMultipleCellValue": false
+    }
+  ]
+}

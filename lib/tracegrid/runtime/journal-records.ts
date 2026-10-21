@@ -109,7 +109,7 @@ export function createJournalRecords(io:IO){
   async head(){
    let {rows}=await io.query(runtimeRows(latest?` AND "Revision" >= ${latest.revision}`:''));let row=rows.find(intact);
    if(latest&&(!row||Number(row.Revision)<latest.revision)){latest=undefined;({rows}=await io.query(runtimeRows()));row=rows.find(intact);}
-   if(!row?.State)throw new RuntimeFailure('storage_unavailable','The runtime storage has not been initialized.',503);
+   if(!row?.State)return JSON.stringify({version:0,commitId:'empty-journal',state:{format:1,connections:[],tools:[],grants:[],agents:[],missions:[],tasks:[],invocations:[],approvedOrigins:[],workspace:{draft:{name:'',description:'',priority:null,startDate:'',endDate:'',focus:[],confidence:null,keywords:[],searchTargets:[],features:{},sourceScope:{mode:'selected',sources:[],explicit:false}},plan:null,briefing:null,activeMissionId:null,activeMissionStartedAt:null,revision:0}}});
    const current=await resolve(Number(row.Revision),String(row.State),rows);latest=Number.isSafeInteger(current.revision)?current:undefined;
    const maxRevision=Number(rows[0]?.Revision);
    if(Number.isSafeInteger(maxRevision)&&Number.isSafeInteger(current.revision)&&maxRevision>current.revision){

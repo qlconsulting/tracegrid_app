@@ -1,0 +1,207 @@
+{
+  "continuationReceipt": "2026-09-26-accepted-simulation-recovery-receipt.json",
+  "snapshotScope": "Historical pre-acceptance verification; see continuationReceipt for current state.",
+  "verifiedAt": "2026-09-25T21:10:46.557Z",
+  "mission": {
+    "id": "conductor_3686aad9-3253-4820-9a91-91f8a8364172",
+    "name": "SIMULATION — Apollo 11 source verification — 2026-09-25",
+    "requestId": "81f32ac1-3bf7-4def-8b9a-fd5eb7786d83",
+    "status": "planning",
+    "execution": "plan-review",
+    "sourceScope": {
+      "mode": "selected",
+      "sources": [
+        "us-government"
+      ],
+      "explicit": true
+    },
+    "features": {
+      "evidence": true,
+      "discovery": false,
+      "reliability": false,
+      "validation": false,
+      "attribution": false,
+      "bias": false,
+      "polarization": false,
+      "temporal": true,
+      "map": false,
+      "regional": false,
+      "signals": false,
+      "visual": false,
+      "risk": false,
+      "recommendations": false,
+      "export": true
+    },
+    "dates": {
+      "start": "",
+      "end": ""
+    },
+    "expectedDeliverable": {
+      "format": "Executive Brief",
+      "specifics": "For the simulation reviewer: a concise historical fact-check with launch and lunar landing shown separately, crew roles, exact NASA quotations, clickable source citations and limitations. Preserve the normal Executive Brief structure. No invented dates, metrics or independent corroboration."
+    }
+  },
+  "fullWorkflowVerified": false,
+  "restartVerification": {
+    "checkedAt": "2026-09-25T21:18:38.509Z",
+    "missingDependencyRestored": "zod-to-json-schema@3.25.1",
+    "managedPreviewRefreshed": true,
+    "targetedTestsPassed": 103,
+    "execution": "plan-review",
+    "sameReviewDigest": true,
+    "sameFourCognitiveReceipts": true,
+    "accepted": false,
+    "collectorTasks": 0,
+    "assignments": 0,
+    "providerInvocations": 0,
+    "nameRendered": true,
+    "browserErrors": []
+  },
+  "waitingFor": "signed-in owner acceptance of the current plan",
+  "sourceIntake": {
+    "requestId": "d3a30266-9275-49f4-952e-945e142d4e43",
+    "url": "https://www.nasa.gov/history/apollo-11-mission-overview/",
+    "resolvedUrl": "https://www.nasa.gov/history/apollo-11-mission-overview/",
+    "title": "Apollo 11 Mission Overview - NASA",
+    "characters": 11525,
+    "method": "public-page",
+    "browserAttempts": [],
+    "sourceReviewId": "e4f6545c-ed68-4416-bde1-181919ed63d7",
+    "sourceReviewVersion": 6,
+    "sourceDescriptors": 5,
+    "allCueQuotesGrounded": true,
+    "qualificationId": "25c2a1fe-3dbb-4aed-8781-b06890a63944",
+    "confirmedDescriptors": 4
+  },
+  "proposal": {
+    "revision": 1,
+    "digest": "1b0c8ca1ca75368c0d2a61bac4c49ac85d09ef3fd9994610e728b420eecf89e3",
+    "accepted": false,
+    "tasks": [
+      {
+        "agentId": "a7",
+        "toolId": "tool_bf5623785a0a14cff4a79586e8f8adb2",
+        "task": "Within the remaining six-operation public-page read budget, live-read only these exact NASA URLs: https://www.nasa.gov/history/apollo-11-mission-overview/ and https://www.nasa.gov/mission/apollo-11/. First record whether the supplied overview extraction is already counted; do not exceed the remaining budget and do not search, follow links, or introduce any other URL. Persist exact English NASA passages, the canonical URL, collection time, invocation-backed provenance, and source identifier for separate claims: July 16, 1969 launch; lunar touchdown date; July 24, 1969 Earth return; Armstrong/Aldrin/Collins roles; Armstrong and Aldrin reaching the lunar surface; and Collins remaining in lunar orbit. Classify each claim as direct or chronology-based inference; do not confuse the Pacific Ocean return landing field with lunar touchdown. Compare the two pages only for internal consistency, disclose their shared NASA origin, identify unavailable text or unresolved discrepancies, and hand off persisted claim-level evidence and limits for independent QA and Executive Brief rendering.",
+        "sources": [
+          "us-government"
+        ]
+      }
+    ],
+    "analyticAssignment": [
+      "a8"
+    ]
+  },
+  "executionCounts": {
+    "preparedAgents": [
+      "a1",
+      "a2"
+    ],
+    "collectorTasks": 0,
+    "assignments": 0,
+    "providerInvocations": 0,
+    "collectedEvidence": 0
+  },
+  "cognitiveReceipts": [
+    {
+      "id": "4677721b-6b77-4964-a522-fe6d7f19a6f4",
+      "agentId": "a1",
+      "family": "conductor:plan",
+      "status": "succeeded",
+      "contract": {
+        "protocol": "tracegrid-conductor-v1",
+        "phase": "plan",
+        "version": 6
+      },
+      "startedAt": "2026-09-25T20:52:39.608Z",
+      "finishedAt": "2026-09-25T20:53:11.548Z"
+    },
+    {
+      "id": "b25fd4ed-c94e-4e70-a617-54195e86dd57",
+      "agentId": "a2",
+      "family": "conductor:plan",
+      "status": "succeeded",
+      "contract": {
+        "protocol": "tracegrid-conductor-v1",
+        "phase": "plan",
+        "version": 5
+      },
+      "startedAt": "2026-09-25T20:42:59.296Z",
+      "finishedAt": "2026-09-25T20:43:17.652Z"
+    },
+    {
+      "id": "49e5f053-81d9-4026-86b3-9d2d9e171488",
+      "agentId": "a2",
+      "family": "conductor:specify",
+      "status": "succeeded",
+      "contract": {
+        "protocol": "tracegrid-conductor-v1",
+        "phase": "specify",
+        "version": 5
+      },
+      "startedAt": "2026-09-25T20:41:55.118Z",
+      "finishedAt": "2026-09-25T20:42:41.528Z"
+    },
+    {
+      "id": "385edb70-12a4-4335-9c0b-c599a6e99f7a",
+      "agentId": "a1",
+      "family": "conductor:foundation",
+      "status": "succeeded",
+      "contract": {
+        "protocol": "tracegrid-conductor-v1",
+        "phase": "foundation",
+        "version": 4
+      },
+      "startedAt": "2026-09-25T20:41:30.603Z",
+      "finishedAt": "2026-09-25T20:41:37.283Z"
+    }
+  ],
+  "rendering": {
+    "pageStatuses": {
+      "planner": 200,
+      "agents": 200,
+      "reports": 200,
+      "mission": 200
+    },
+    "nameRendered": true,
+    "workspaceName": "SIMULATION — Apollo 11 source verification — 2026-09-25",
+    "registryName": "SIMULATION — Apollo 11 source verification — 2026-09-25",
+    "everyTaskRendered": true,
+    "conduitMapRetained": true,
+    "renderedAgents": [
+      "a1",
+      "a2",
+      "a3",
+      "a4",
+      "a5",
+      "a6",
+      "a7",
+      "a8",
+      "a9",
+      "a10",
+      "a11",
+      "a12"
+    ],
+    "mobile": {
+      "viewport": 390,
+      "document": 390
+    },
+    "noWorkspaceReport": true,
+    "savedReportListLoaded": true,
+    "errors": [],
+    "readFailures": [],
+    "operationalWriteAttempts": [],
+    "reviewUnchanged": true
+  },
+  "verification": {
+    "targetedTestsPassed": 103,
+    "lint": "passed",
+    "whitespace": "passed",
+    "remainingPlatformTypeErrors": 4,
+    "productionBuildRun": false
+  },
+  "limits": [
+    "Collection, independent validation, QA, final citations and completed-report accuracy remain unverified live.",
+    "An earlier browser check received transient workspace/registry HTTP 503 responses; the cause was not established. Later reads succeeded.",
+    "Search1API page reads retain exact-task approval because the registered effect is unknown."
+  ]
+}
