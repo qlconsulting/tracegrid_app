@@ -161,7 +161,7 @@ Learning is user-agnostic. Outcomes wait in Trace Grid DB (`runtime_journal`, re
 
 The dead-letter file is `join(tmpdir(), 'tracegrid-dead-letter.json')` from `lib/tracegrid/intelligence/dead-letter.ts`. On a Worker, `tmpdir()` is ephemeral. Do not move that path to a repo file, a Teable table, or a durable object unless Quintin asks.
 
-The minute drain that writes deferred Teable work still lives at `netlify/functions/teable-budget-drain.mjs`, with `mission-step-background.cjs`, `intake-step-background.cjs`, and `mission-scheduler.mjs`. Those files remain in the repo. They are not a Netlify production deploy. Do not delete them as “dead Netlify” without a replacement that preserves the drain, and do not recreate `netlify.toml` to turn them back on.
+Netlify again runs `mission-step-background.mjs`, `intake-step-background.mjs`, and the minute `mission-scheduler.mjs` (ESM / modern Functions runtime). The Teable budget drain and mission hand-offs are posted by that scheduler through `lib/tracegrid/conductor/scheduled-handoffs.ts`. Do not reintroduce Lambda-compat `.cjs` handlers; they hit AWS Lambda’s 4KB environment-variable cap on this site.
 
 Sign-in still reads the Teable Users table `tblPmw8lH6I0avPJ8uX`. The historical runtime table id `tblxoLPeQMQt0CYUwoF` is what the journal SQL strings still name. `lib/tracegrid/runtime/journal-store.ts` translates those SQL shapes into `runtime_journal` filters on Trace Grid DB. Do not point that SQL at a new table id without updating the adapter’s regular expressions.
 

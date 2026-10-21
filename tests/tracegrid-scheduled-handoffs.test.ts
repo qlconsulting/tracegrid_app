@@ -65,7 +65,7 @@ test('Netlify schedules the same minute hand-offs from mission-scheduler', () =>
   const entry = readFileSync('workers/netlify-scheduler.ts', 'utf8');
   assert.match(entry, /runScheduledHandoffs\(/);
   const build = readFileSync('scripts/build-mission-worker.mjs', 'utf8');
-  assert.match(build, /netlify\/functions\/mission-scheduler\.cjs/);
+  assert.match(build, /netlify\/functions\/mission-scheduler\.mjs/);
 });
 
 const localSweep = Symbol.for('tracegrid.local-mission-sweep');

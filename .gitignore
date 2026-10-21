@@ -46,6 +46,10 @@ __pycache__/
 /netlify/functions/mission-step-background.cjs
 /netlify/functions/intake-step-background.cjs
 /netlify/functions/mission-scheduler.cjs
+/netlify/functions/mission-step-background.mjs
+/netlify/functions/intake-step-background.mjs
+/netlify/functions/mission-scheduler.mjs
+
 
 # Restored byte-for-byte from the tracked research archives during installation.
 /data/fakenewscorpus/news_sample.csv

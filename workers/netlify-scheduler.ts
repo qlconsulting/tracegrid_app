@@ -1,12 +1,11 @@
 import { runScheduledHandoffs } from '../lib/tracegrid/conductor/scheduled-handoffs';
 
-type WorkerEvent = { httpMethod?: string };
-
 /**
  * Netlify scheduled function: each minute, the same signed hand-offs the Cloudflare Worker cron runs.
  * Work stays in the Next.js app routes; this function only posts the signed requests.
+ * ESM default export avoids Lambda compatibility mode so site secrets are not capped at 4KB.
  */
-export async function handler(_event?: WorkerEvent) {
+export default async function missionScheduler() {
   const results = await runScheduledHandoffs(
     request => fetch(request, { redirect: 'error', signal: AbortSignal.timeout(55_000) }),
     process.env,
@@ -17,5 +16,5 @@ export async function handler(_event?: WorkerEvent) {
     }
   }
   const failed = results.some(result => result.outcome !== 'accepted' && result.outcome !== 'unconfigured');
-  return { statusCode: failed ? 500 : 204, body: '' };
+  return new Response(null, { status: failed ? 500 : 204 });
 }
